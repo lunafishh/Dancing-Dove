@@ -1,0 +1,6 @@
+{
+  "name": "Dancing Dove",
+  "description": "Jeu de rythme clavier élégant et minimaliste avec modes Partie rapide, Carte personnalisée et Éditeur intégré.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

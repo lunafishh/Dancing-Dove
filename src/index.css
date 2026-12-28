@@ -1,0 +1,576 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg-app: #F3F6FA;
+  --text-primary: #0F172A;
+  --text-secondary: #5B677B;
+  --text-muted: #64748B;
+
+  --accent: #15803D;
+  --accent-solid: #16A34A;
+  --accent-hover: #15803D;
+  --accent-soft: rgba(21, 128, 61, 0.12);
+  --accent-border: rgba(21, 128, 61, 0.28);
+
+  --highlight: #D97706;
+  --danger: #E11D48;
+  --danger-soft: rgba(225, 29, 72, 0.11);
+
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-bg-subtle: rgba(255, 255, 255, 0.5);
+  --glass-border: rgba(15, 23, 42, 0.08);
+  --glass-border-strong: rgba(15, 23, 42, 0.14);
+  --glass-shadow: 0 12px 36px rgba(15, 23, 42, 0.07);
+  --surface-hover: rgba(15, 23, 42, 0.05);
+  --surface-active: rgba(15, 23, 42, 0.08);
+  --veil-bg: rgba(243, 246, 250, 0.58);
+
+  --orb-1: rgba(34, 197, 94, 0.28);
+  --orb-2: rgba(99, 102, 241, 0.22);
+  --orb-3: rgba(14, 165, 233, 0.24);
+}
+
+.dark {
+  --bg-app: #090C12;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+
+  --accent: #4ADE80;
+  --accent-solid: #22C55E;
+  --accent-hover: #16A34A;
+  --accent-soft: rgba(34, 197, 94, 0.15);
+  --accent-border: rgba(74, 222, 128, 0.36);
+
+  --highlight: #FBBF24;
+  --danger: #F43F5E;
+  --danger-soft: rgba(244, 63, 94, 0.14);
+
+  --glass-bg: rgba(12, 17, 26, 0.68);
+  --glass-bg-strong: rgba(11, 16, 25, 0.86);
+  --glass-bg-subtle: rgba(15, 23, 36, 0.48);
+  --glass-border: rgba(241, 245, 249, 0.085);
+  --glass-border-strong: rgba(241, 245, 249, 0.15);
+  --glass-shadow: 0 20px 52px rgba(0, 0, 0, 0.5);
+  --surface-hover: rgba(241, 245, 249, 0.065);
+  --surface-active: rgba(241, 245, 249, 0.11);
+  --veil-bg: rgba(9, 12, 18, 0.58);
+
+  --orb-1: rgba(34, 197, 94, 0.22);
+  --orb-2: rgba(6, 182, 212, 0.18);
+  --orb-3: rgba(16, 185, 129, 0.14);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow: hidden;
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Safe area helpers */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.pl-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+.pr-safe {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* LunaMD Glassmorphic Surfaces */
+.glass-sidebar {
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border-right: 1px solid var(--glass-border);
+}
+
+.glass-header {
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.glass-toolbar {
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-chip-btn {
+  background: var(--glass-bg-subtle);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  color: var(--text-primary);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-chip-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--glass-border-strong);
+}
+
+.glass-chip-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.glass-modal {
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-toast {
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--glass-border);
+}
+
+/* osu! & Geometry Dash arcade UI utilities */
+.gd-grid-bg {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, #000 35%, transparent 100%);
+}
+
+.gd-bevel-btn {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 4px 0 rgba(15, 23, 42, 0.42),
+    0 10px 24px rgba(0, 0, 0, 0.28);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gd-bevel-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 5px 0 rgba(15, 23, 42, 0.45),
+    0 14px 28px rgba(0, 0, 0, 0.32);
+}
+
+.gd-bevel-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 1px 0 rgba(15, 23, 42, 0.45),
+    0 4px 10px rgba(0, 0, 0, 0.22);
+}
+
+.osu-song-card {
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.osu-play-orb {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.38),
+    0 0 0 6px rgba(34, 197, 94, 0.2),
+    0 12px 32px rgba(34, 197, 94, 0.4);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.osu-play-orb:hover:not(:disabled) {
+  transform: scale(1.06);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.48),
+    0 0 0 10px rgba(34, 197, 94, 0.26),
+    0 16px 38px rgba(34, 197, 94, 0.48);
+}
+
+.osu-play-orb:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Custom main menu video-game buttons */
+.menu-cta-primary {
+  background: linear-gradient(135deg, #22C55E 0%, #16A34A 62%, #15803D 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 12px 34px rgba(34, 197, 94, 0.34),
+    0 0 0 1px rgba(74, 222, 128, 0.45);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.menu-cta-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translate3d(0, -2px, 0) scale(1.012);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    0 18px 46px rgba(34, 197, 94, 0.46),
+    0 0 0 1px rgba(134, 239, 172, 0.65);
+}
+
+.menu-cta-primary:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0) scale(0.985);
+}
+
+.menu-cta-secondary {
+  background: var(--glass-bg);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--glass-border-strong);
+  color: var(--text-primary);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.menu-cta-secondary:hover:not(:disabled) {
+  transform: translate3d(0, -1px, 0);
+  border-color: var(--accent-border);
+  background: var(--glass-bg-strong);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.34),
+    0 0 24px rgba(34, 197, 94, 0.14);
+}
+
+.menu-cta-secondary:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0) scale(0.985);
+}
+
+@keyframes doveFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.anim-dove-float {
+  animation: doveFloat 4.8s ease-in-out infinite;
+}
+
+/* Font utility helpers */
+.font-display {
+  font-family: var(--font-display);
+}
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ambient blurred drifting orbs */
+.ambient-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(88px);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.ambient-orb-1 {
+  width: 44vw;
+  height: 44vw;
+  max-width: 620px;
+  max-height: 620px;
+  min-width: 280px;
+  min-height: 280px;
+  top: -10%;
+  left: -6%;
+  background: var(--orb-1);
+  animation: orbDrift1 26s ease-in-out infinite alternate;
+}
+
+.ambient-orb-2 {
+  width: 42vw;
+  height: 42vw;
+  max-width: 580px;
+  max-height: 580px;
+  min-width: 260px;
+  min-height: 260px;
+  bottom: -14%;
+  right: -8%;
+  background: var(--orb-2);
+  animation: orbDrift2 31s ease-in-out infinite alternate;
+}
+
+.ambient-orb-3 {
+  width: 34vw;
+  height: 34vw;
+  max-width: 480px;
+  max-height: 480px;
+  min-width: 220px;
+  min-height: 220px;
+  top: 34%;
+  left: 38%;
+  background: var(--orb-3);
+  animation: orbDrift3 36s ease-in-out infinite alternate;
+}
+
+@keyframes orbDrift1 {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(12vw, 10vh, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(6vw, 18vh, 0) scale(0.95);
+  }
+}
+
+@keyframes orbDrift2 {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-14vw, -8vh, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-6vw, -16vh, 0) scale(0.96);
+  }
+}
+
+@keyframes orbDrift3 {
+  0% {
+    transform: translate3d(-6vw, -4vh, 0) scale(0.94);
+  }
+  50% {
+    transform: translate3d(8vw, -10vh, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(-10vw, 10vh, 0) scale(1);
+  }
+}
+
+/* Smooth LunaMD 180-260ms GPU transitions */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes drawerIn {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.anim-fade-in {
+  animation: fadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.anim-modal-in {
+  animation: modalIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.anim-toast-in {
+  animation: toastIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.anim-drawer-in {
+  animation: drawerIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Toggle Switch (40x22px) */
+.luna-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 40px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--glass-border-strong);
+  background: var(--surface-active);
+  cursor: pointer;
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.luna-switch[data-checked="true"] {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+}
+
+.luna-switch-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  transform: translate3d(2px, 0, 0);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.luna-switch[data-checked="true"] .luna-switch-thumb {
+  transform: translate3d(20px, 0, 0);
+}
+
+/* Clean custom range slider */
+.luna-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--surface-active);
+  outline: none;
+  cursor: pointer;
+}
+
+.luna-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--accent-solid);
+  border: 2px solid var(--bg-app);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.luna-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.luna-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--accent-solid);
+  border: 2px solid var(--bg-app);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+
+/* Subtle thin scrollbars */
+.luna-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.luna-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.luna-scroll::-webkit-scrollbar-thumb {
+  background: var(--glass-border-strong);
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-orb,
+  .anim-fade-in,
+  .anim-modal-in,
+  .anim-toast-in,
+  .anim-drawer-in,
+  .anim-dove-float {
+    animation: none !important;
+  }
+  .glass-chip-btn,
+  .gd-bevel-btn,
+  .osu-song-card,
+  .osu-play-orb,
+  .menu-cta-primary,
+  .menu-cta-secondary,
+  .luna-switch,
+  .luna-switch-thumb,
+  .luna-range::-webkit-slider-thumb {
+    transition-duration: 0.01ms !important;
+  }
+}
