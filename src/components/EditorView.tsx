@@ -239,6 +239,20 @@ export function EditorView({
     [onChangeChart]
   );
 
+  const updateNoteKey = useCallback(
+    (id: string, rawKey: string) => {
+      const cleanKey = normalizeKeyChar(rawKey);
+      if (!cleanKey) return;
+      const current = chartRef.current;
+      const nextNotes = current.notes.map((n) =>
+        n.id === id ? { ...n, key: cleanKey } : n
+      );
+      onChangeChart({ ...current, notes: nextNotes });
+      setLastTapped((prev) => (prev && prev.id === id ? { ...prev, key: cleanKey } : prev));
+    },
+    [onChangeChart]
+  );
+
   const deleteNote = useCallback(
     (id: string) => {
       const current = chartRef.current;
@@ -1165,12 +1179,37 @@ export function EditorView({
                       }}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className="font-display text-sm font-bold w-5 text-center shrink-0"
-                          style={{ color: selected ? 'var(--accent)' : 'var(--text-primary)' }}
-                        >
-                          {n.key}
-                        </span>
+                        <input
+                          type="text"
+                          value={n.key}
+                          maxLength={2}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            e.currentTarget.select();
+                            setSelectedNoteId(n.id);
+                            setCrosshair({ x: n.x, y: n.y });
+                            seekTo(n.time);
+                          }}
+                          onFocus={(e) => e.currentTarget.select()}
+                          onChange={(e) => {
+                            const typed = e.target.value.replace(n.key, '') || e.target.value;
+                            const lastChar = typed.slice(-1);
+                            if (lastChar) updateNoteKey(n.id, lastChar);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === 'Escape') {
+                              e.preventDefault();
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          aria-label={`Touche de la note à ${formatTime(n.time)}`}
+                          title="Cliquer et taper A–Z pour changer la lettre"
+                          className="w-7 h-7 rounded-lg border text-center font-display text-sm font-bold uppercase bg-transparent focus:outline-none transition-colors shrink-0 cursor-text"
+                          style={{
+                            color: selected ? 'var(--accent)' : 'var(--text-primary)',
+                            borderColor: selected ? 'var(--accent)' : 'var(--glass-border)',
+                          }}
+                        />
                         <span
                           className="font-mono-tabular text-xs shrink-0"
                           style={{ color: 'var(--text-primary)' }}
