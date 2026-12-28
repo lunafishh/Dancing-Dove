@@ -749,8 +749,7 @@ export function SettingsModal({
                       ['Échap', 'Mettre en pause ou fermer une fenêtre'],
                       ['Ctrl/Cmd + ,', 'Ouvrir ou fermer les paramètres'],
                       ['Espace', 'Lecture / Pause dans l’éditeur de carte'],
-                      ['Entrée', 'Taper le rythme (note et position aléatoires) dans l’éditeur'],
-                      ['H (maintenir)', 'Enregistrer une note HOLD (durée mesurée) dans l’éditeur'],
+                      ['Entrée (maintenir)', 'Enregistrer une note HOLD (durée mesurée) dans l’éditeur'],
                       ['Retour arrière', 'Supprimer la note sélectionnée dans l’éditeur'],
                     ].map(([shortcut, desc]) => (
                       <div

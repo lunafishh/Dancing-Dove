@@ -112,7 +112,7 @@ export function EditorView({
     id: string;
     startTime: number;
     key: string;
-    trigger: 'pointer' | 'enter' | 'h';
+    trigger: 'pointer' | 'enter';
   } | null>(null);
 
   playingRef.current = isPlaying;
@@ -277,15 +277,15 @@ export function EditorView({
     [onChangeChart, settings.sfxEnabled, settings.sfxVolume]
   );
 
-  // Instant random note generator synced to the user's button press / Enter tap / H hold
-  // Hold H (or long-press the button / Enter) to record a HOLD note!
+  // Instant note generator synced to the user's button press / Enter HOLD
+  // Hold Enter (or long-press the button) to record a HOLD note!
   const handleTapGenerate = useCallback(
-    (trigger: 'pointer' | 'enter' | 'h' = 'pointer') => {
+    (trigger: 'pointer' | 'enter' = 'pointer') => {
       audioEngine.unlock();
       const current = chartRef.current;
       const liveTime = audioRef.current ? audioRef.current.currentTime : timeRef.current;
       const noteTime = Math.round(liveTime * 1000) / 1000;
-      const isHoldKey = trigger === 'h';
+      const isHoldKey = trigger === 'enter';
 
       // Pick random letter from selected pool while avoiding the last few tapped letters
       const keys = TAP_KEY_POOLS[tapPoolRef.current].keys;
@@ -381,8 +381,8 @@ export function EditorView({
     activeTapRef.current = null;
     const liveTime = audioRef.current ? audioRef.current.currentTime : timeRef.current;
     const elapsed = liveTime - active.startTime;
-    if (active.trigger === 'h') {
-      // Holding H always produces a HOLD note (uses live duration if held >= 0.2s, else 0.5s)
+    if (active.trigger === 'enter') {
+      // Holding Enter always produces a HOLD note (uses live duration if held >= 0.2s, else 0.5s)
       const holdDur =
         elapsed >= 0.2 ? Math.round(Math.min(6, elapsed) * 1000) / 1000 : 0.5;
       updateNoteDuration(active.id, holdDur);
@@ -415,7 +415,7 @@ export function EditorView({
     });
   }, [onChangeChart]);
 
-  // Keyboard shortcuts in Editor: Space play/pause, Enter tap-generate, H hold-to-record HOLD, Backspace/Delete remove selected, A-Z place note at crosshair
+  // Keyboard shortcuts in Editor: Space play/pause, Enter hold-to-record HOLD, Backspace/Delete remove selected, A-Z place note at crosshair
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && mapSettingsOpenRef.current) {
@@ -457,11 +457,6 @@ export function EditorView({
       if (e.repeat) return;
 
       const keyChar = normalizeKeyChar(e.key);
-      if (keyChar === 'H') {
-        e.preventDefault();
-        handleTapGenerate('h');
-        return;
-      }
       if (keyChar) {
         e.preventDefault();
         addNoteAtCrosshair(keyChar);
@@ -470,11 +465,6 @@ export function EditorView({
 
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.key === 'Enter' && activeTapRef.current?.trigger === 'enter') {
-        finishActiveTap();
-      } else if (
-        normalizeKeyChar(e.key) === 'H' &&
-        activeTapRef.current?.trigger === 'h'
-      ) {
         finishActiveTap();
       }
     };
@@ -1061,8 +1051,8 @@ export function EditorView({
             style={{ color: 'var(--text-secondary)' }}
           >
             <span>
-              Cliquez pour placer le viseur (A–Z), ou tapez en rythme (maintenez{' '}
-              <strong className="font-mono-tabular">H</strong> pour un HOLD).
+              Cliquez pour placer le viseur (A–Z), ou maintenez{' '}
+              <strong className="font-mono-tabular">Entrée</strong> pour un HOLD.
             </span>
             <span className="font-mono-tabular shrink-0">
               x {crosshair.x.toFixed(2)} · y {crosshair.y.toFixed(2)}
@@ -1307,7 +1297,7 @@ export function EditorView({
                 </span>
               ) : (
                 <span className="hidden sm:inline truncate px-2" style={{ color: 'var(--text-secondary)' }}>
-                  Espace Lecture · Entrée Taper · H Hold
+                  Espace Lecture · Entrée Hold · A–Z Placer
                 </span>
               )}
               <span style={{ color: 'var(--text-secondary)' }}>{formatTime(duration)}</span>
@@ -1433,7 +1423,7 @@ export function EditorView({
               style={{
                 background: tapFlash || holdRecording ? 'var(--highlight)' : 'var(--accent-solid)',
               }}
-              title="Taper en rythme (ou Entrée · maintenez H pour un HOLD)"
+              title="Taper en rythme (maintenez Entrée pour un HOLD)"
             >
               {holdRecording ? 'HOLD en cours…' : 'Taper le rythme'}
             </button>
