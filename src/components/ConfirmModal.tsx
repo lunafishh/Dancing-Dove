@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
-import type { ConfirmDialogConfig } from '../types/game';
+import { tFor } from '../lib/i18n';
+import type { ConfirmDialogConfig, Language } from '../types/game';
 
 interface ConfirmModalProps {
   config: ConfirmDialogConfig | null;
+  language: Language;
   onCancel: () => void;
 }
 
-export function ConfirmModal({ config, onCancel }: ConfirmModalProps) {
+export function ConfirmModal({ config, language, onCancel }: ConfirmModalProps) {
   useEffect(() => {
     if (!config) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -20,6 +22,7 @@ export function ConfirmModal({ config, onCancel }: ConfirmModalProps) {
   }, [config, onCancel]);
 
   if (!config) return null;
+  const t = tFor(language);
 
   return (
     <div
@@ -54,7 +57,7 @@ export function ConfirmModal({ config, onCancel }: ConfirmModalProps) {
             onClick={onCancel}
             className="glass-chip-btn px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap cursor-pointer"
           >
-            {config.cancelLabel ?? 'Annuler'}
+            {config.cancelLabel ?? t.cancel}
           </button>
           <button
             type="button"

@@ -12,6 +12,7 @@ import { ResultsModal } from './components/ResultsModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ToastContainer } from './components/ToastContainer';
 import { createEmptyEditorChart, generateQuickChart } from './lib/charts';
+import { tFor } from './lib/i18n';
 import {
   clearAllLocalStorage,
   clearAllMapAudioFromDb,
@@ -78,7 +79,7 @@ export default function App() {
 
   // Editor chart state
   const [editorChart, setEditorChart] = useState<ChartData>(
-    () => loadEditorDraft() ?? createEmptyEditorChart()
+    () => loadEditorDraft() ?? createEmptyEditorChart(settings.language)
   );
   const [editorAudioUrl, setEditorAudioUrl] = useState<string | null>(null);
   const [editorAudioName, setEditorAudioName] = useState<string | null>(null);
@@ -131,10 +132,15 @@ export default function App() {
     }
   }, [theme]);
 
-  // Persist settings
+  // Persist settings & sync <html lang>
   useEffect(() => {
     saveSettings(settings);
+    document.documentElement.lang = settings.language;
   }, [settings]);
+
+  const t = tFor(settings.language);
+  const tRef = useRef(t);
+  tRef.current = t;
 
   // Persist editor draft
   useEffect(() => {
@@ -267,9 +273,9 @@ export default function App() {
         }
         wallpaperUrlRef.current = saved.url;
         setWallpaper(saved);
-        addToast('Fond d’écran mis à jour.', 'success');
+        addToast(tRef.current.toastWallpaperUpdated, 'success');
       } catch {
-        addToast('Impossible d’enregistrer le fond d’écran.', 'danger');
+        addToast(tRef.current.toastWallpaperError, 'danger');
       }
     },
     [addToast]
@@ -282,29 +288,30 @@ export default function App() {
       wallpaperUrlRef.current = null;
     }
     setWallpaper(null);
-    addToast('Fond d’écran supprimé.', 'neutral');
+    addToast(tRef.current.toastWallpaperDeleted, 'neutral');
   }, [addToast]);
 
   const handleResetScores = useCallback(() => {
+    const tr = tRef.current;
     setConfirmConfig({
-      title: 'Réinitialiser les meilleurs scores ?',
-      message: 'Tous vos records locaux seront définitivement supprimés.',
-      confirmLabel: 'Réinitialiser',
+      title: tr.confirmResetScoresTitle,
+      message: tr.confirmResetScoresMsg,
+      confirmLabel: tr.reset,
       destructive: true,
       onConfirm: () => {
         clearBestScores();
         setBestScores({});
-        addToast('Meilleurs scores réinitialisés.', 'neutral');
+        addToast(tRef.current.toastScoresReset, 'neutral');
       },
     });
   }, [addToast]);
 
   const handleResetAllData = useCallback(() => {
+    const tr = tRef.current;
     setConfirmConfig({
-      title: 'Tout réinitialiser ?',
-      message:
-        'Les réglages, les meilleurs scores, le brouillon d’éditeur et le fond d’écran seront effacés.',
-      confirmLabel: 'Tout effacer',
+      title: tr.confirmResetAllTitle,
+      message: tr.confirmResetAllMsg,
+      confirmLabel: tr.clearAll,
       destructive: true,
       onConfirm: () => {
         clearAllLocalStorage();
@@ -321,10 +328,10 @@ export default function App() {
         setWallpaper(null);
         setSettings(DEFAULT_SETTINGS);
         setBestScores({});
-        setEditorChart(createEmptyEditorChart());
+        setEditorChart(createEmptyEditorChart(DEFAULT_SETTINGS.language));
         setCustomChart(null);
         setSavedMaps([]);
-        addToast('Toutes les données locales ont été effacées.', 'neutral');
+        addToast(tFor(DEFAULT_SETTINGS.language).toastAllReset, 'neutral');
       },
     });
   }, [addToast]);
@@ -336,7 +343,7 @@ export default function App() {
       const url = URL.createObjectURL(file);
       setCustomAudioUrl(url);
       setCustomAudioName(file.name);
-      addToast(`Audio chargé : ${file.name}`, 'success');
+      addToast(tRef.current.toastAudioLoaded(file.name), 'success');
     },
     [addToast, customAudioUrl]
   );
@@ -364,7 +371,7 @@ export default function App() {
       const url = URL.createObjectURL(file);
       setEditorAudioUrl(url);
       setEditorAudioName(file.name);
-      addToast(`Audio chargé : ${file.name}`, 'success');
+      addToast(tRef.current.toastAudioLoaded(file.name), 'success');
     },
     [addToast, editorAudioUrl]
   );
@@ -388,7 +395,7 @@ export default function App() {
 
   // Launch sessions
   const startQuickGame = useCallback(() => {
-    const generated = generateQuickChart(difficulty);
+    const generated = generateQuickChart(difficulty, settings.language);
     setSessionChart(generated);
     setSessionAudioUrl(null);
     setSessionOrigin('quick');
@@ -396,11 +403,11 @@ export default function App() {
     setResults(null);
     setSessionKey((k) => k + 1);
     setGamePhase('playing');
-  }, [difficulty]);
+  }, [difficulty, settings.language]);
 
   const startCustomGame = useCallback(() => {
     if (!customChart || customChart.notes.length === 0) {
-      addToast('Importez d’abord une carte JSON valide.', 'warning');
+      addToast(tRef.current.toastImportValidJsonFirst, 'warning');
       return;
     }
     setSessionChart(customChart);
@@ -415,7 +422,7 @@ export default function App() {
   const handlePlayMap = useCallback(
     (chart: ChartData, audioUrl: string | null) => {
       if (chart.notes.length === 0) {
-        addToast('Cette carte ne contient aucune note.', 'warning');
+        addToast(tRef.current.toastNoNotesInChart, 'warning');
         return;
       }
       setSessionChart(chart);
@@ -441,21 +448,22 @@ export default function App() {
       setEditorAudioUrl(audioUrl);
       setEditorAudioName(audioLabel);
       setScreen('editor');
-      addToast(`${chart.title} chargé dans l’éditeur.`, 'success');
+      addToast(tRef.current.toastLoadedInEditor(chart.title), 'success');
     },
     [addToast, editorAudioUrl]
   );
 
   const handleNewProject = useCallback(() => {
+    const tr = tRef.current;
     const resetAndOpen = () => {
-      setEditorChart(createEmptyEditorChart());
+      setEditorChart(createEmptyEditorChart(settings.language));
       if (editorAudioUrl?.startsWith('blob:')) {
         URL.revokeObjectURL(editorAudioUrl);
       }
       setEditorAudioUrl(null);
       setEditorAudioName(null);
       setScreen('editor');
-      addToast('Nouveau projet ouvert dans l’éditeur.', 'success');
+      addToast(tRef.current.toastNewProjectOpened, 'success');
     };
 
     const hasDraft = editorChart.notes.length > 0 || Boolean(editorAudioName);
@@ -465,22 +473,21 @@ export default function App() {
     }
 
     setConfirmConfig({
-      title: 'Créer un nouveau projet ?',
-      message:
-        'Le brouillon actuel de l’éditeur (notes et piste audio chargée) sera réinitialisé.',
-      confirmLabel: 'Nouveau projet',
+      title: tr.confirmNewProjectTitle,
+      message: tr.confirmNewProjectMsg,
+      confirmLabel: tr.newProject,
       destructive: true,
       onConfirm: resetAndOpen,
     });
-  }, [addToast, editorAudioName, editorAudioUrl, editorChart.notes.length]);
+  }, [addToast, editorAudioName, editorAudioUrl, editorChart.notes.length, settings.language]);
 
   const handleSaveMapToLibrary = useCallback(
     (chart: ChartData) => {
       if (chart.notes.length === 0) {
-        addToast('Placez au moins une note avant d’enregistrer.', 'warning');
+        addToast(tRef.current.toastPlaceOneNoteToSave, 'warning');
         return;
       }
-      const cleanTitle = (chart.title || 'Carte sans titre').trim();
+      const cleanTitle = (chart.title || tRef.current.defaultUntitledChartTitle).trim();
       const normalized = cleanTitle.toLowerCase();
       const clonedChart: ChartData = {
         ...chart,
@@ -543,8 +550,8 @@ export default function App() {
 
       addToast(
         audioLabel
-          ? `Carte et musique enregistrées : ${cleanTitle}`
-          : `Carte enregistrée : ${cleanTitle}`,
+          ? tRef.current.toastSavedWithAudio(cleanTitle)
+          : tRef.current.toastSavedChart(cleanTitle),
         'success'
       );
     },
@@ -553,7 +560,7 @@ export default function App() {
 
   const handleImportMapToLibrary = useCallback(
     (chart: ChartData, audio: { url: string; name: string } | null): string => {
-      const cleanTitle = (chart.title || 'Carte importée').trim();
+      const cleanTitle = (chart.title || tRef.current.defaultImportedChartTitle).trim();
       const normalized = cleanTitle.toLowerCase();
       const clonedChart: ChartData = {
         ...chart,
@@ -609,10 +616,11 @@ export default function App() {
     (id: string) => {
       const target = savedMaps.find((m) => m.id === id);
       if (!target) return;
+      const tr = tRef.current;
       setConfirmConfig({
-        title: `Supprimer « ${target.chart.title} » ?`,
-        message: 'Cette carte sera retirée de votre bibliothèque locale.',
-        confirmLabel: 'Supprimer',
+        title: tr.confirmDeleteMapTitle(target.chart.title),
+        message: tr.confirmDeleteMapMsg,
+        confirmLabel: tr.delete,
         destructive: true,
         onConfirm: () => {
           setSavedMaps((prev) => prev.filter((m) => m.id !== id));
@@ -624,7 +632,7 @@ export default function App() {
             delete next[id];
             return next;
           });
-          addToast('Carte supprimée de la bibliothèque.', 'neutral');
+          addToast(tRef.current.toastMapDeleted, 'neutral');
         },
       });
     },
@@ -633,7 +641,7 @@ export default function App() {
 
   const startEditorTest = useCallback(() => {
     if (editorChart.notes.length === 0) {
-      addToast('Placez au moins une note avant de tester.', 'warning');
+      addToast(tRef.current.toastPlaceOneNoteToTest, 'warning');
       return;
     }
     setSessionChart(editorChart);
@@ -647,13 +655,13 @@ export default function App() {
 
   const handleReplay = useCallback(() => {
     if (sessionOrigin === 'quick') {
-      const generated = generateQuickChart(sessionDifficulty ?? difficulty);
+      const generated = generateQuickChart(sessionDifficulty ?? difficulty, settings.language);
       setSessionChart(generated);
     }
     setResults(null);
     setSessionKey((k) => k + 1);
     setGamePhase('playing');
-  }, [difficulty, sessionDifficulty, sessionOrigin]);
+  }, [difficulty, sessionDifficulty, sessionOrigin, settings.language]);
 
   const handleExitSession = useCallback(() => {
     setGamePhase('idle');
@@ -710,6 +718,8 @@ export default function App() {
           onToggleSfx={() =>
             handleUpdateSettings({ sfxEnabled: !settings.sfxEnabled })
           }
+          language={settings.language}
+          onChangeLanguage={(language) => handleUpdateSettings({ language })}
           theme={theme}
           active={screen === 'menu' && !settingsOpen && !confirmConfig && gamePhase === 'idle'}
         />
@@ -725,11 +735,11 @@ export default function App() {
                   type="button"
                   onClick={() => setScreen('menu')}
                   className="glass-chip-btn px-3 h-9 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                  title="Retour au menu principal"
+                  title={t.backToMenu}
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Menu principal</span>
-                  <span className="sm:hidden">Menu</span>
+                  <span className="hidden sm:inline">{t.backToMenu}</span>
+                  <span className="sm:hidden">{t.backToMenuShort}</span>
                 </button>
 
                 <div
@@ -739,12 +749,12 @@ export default function App() {
                     borderColor: 'var(--glass-border)',
                   }}
                   role="tablist"
-                  aria-label="Modes et cartes"
+                  aria-label={t.navModesAria}
                 >
                   {(
                     [
-                      { id: 'library', label: 'Cartes' },
-                      { id: 'quick', label: 'Partie rapide' },
+                      { id: 'library', label: t.tabMaps },
+                      { id: 'quick', label: t.tabQuickPlay },
                     ] as { id: MapsSubView; label: string }[]
                   ).map((item) => {
                     const activeItem = mapsSubView === item.id;
@@ -775,8 +785,8 @@ export default function App() {
                     handleUpdateSettings({ sfxEnabled: !settings.sfxEnabled })
                   }
                   className="glass-chip-btn w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer"
-                  aria-label={settings.sfxEnabled ? 'Couper les sons' : 'Activer les sons'}
-                  title={settings.sfxEnabled ? 'Couper les sons' : 'Activer les sons'}
+                  aria-label={settings.sfxEnabled ? t.muteSfx : t.unmuteSfx}
+                  title={settings.sfxEnabled ? t.muteSfx : t.unmuteSfx}
                 >
                   {settings.sfxEnabled ? (
                     <Volume2 className="w-4 h-4" />
@@ -789,8 +799,8 @@ export default function App() {
                   type="button"
                   onClick={() => setSettingsOpen(true)}
                   className="glass-chip-btn w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer"
-                  aria-label="Paramètres"
-                  title="Paramètres"
+                  aria-label={t.settings}
+                  title={t.settings}
                 >
                   <Settings className="w-4 h-4" />
                 </button>
@@ -883,6 +893,7 @@ export default function App() {
       <PauseModal
         open={gamePhase === 'paused' && !settingsOpen}
         origin={sessionOrigin}
+        language={settings.language}
         onResume={() => setGamePhase('playing')}
         onRestart={handleReplay}
         onExit={handleExitSession}
@@ -891,6 +902,7 @@ export default function App() {
       {/* End-of-session Results Modal */}
       <ResultsModal
         results={gamePhase === 'results' ? results : null}
+        language={settings.language}
         onReplay={handleReplay}
         onReturnToEditor={() => {
           setGamePhase('idle');
@@ -923,11 +935,12 @@ export default function App() {
       {/* Glassmorphic Confirmation Modal */}
       <ConfirmModal
         config={confirmConfig}
+        language={settings.language}
         onCancel={() => setConfirmConfig(null)}
       />
 
       {/* Floating Bottom Glass Toasts */}
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      <ToastContainer toasts={toasts} language={settings.language} onDismiss={dismissToast} />
     </div>
   );
 }

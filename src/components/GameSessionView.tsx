@@ -10,6 +10,7 @@ import {
   PERFECT_WINDOW,
 } from '../lib/charts';
 import { KEYBOARD_ROW_OFFSETS, KEYBOARD_ROWS } from '../lib/keyboardLayouts';
+import { LOCALE_BY_LANG, tFor } from '../lib/i18n';
 import type {
   ChartData,
   ChartNote,
@@ -551,6 +552,7 @@ export function GameSessionView({
       labelOverride?: string
     ) => {
       const isDark = true;
+      const tr = tFor(settingsRef.current.language);
 
       if (judgment === 'parfait') {
         const emerald = isDark ? '#4ADE80' : '#16A34A';
@@ -596,7 +598,7 @@ export function GameSessionView({
         textsRef.current.push({
           x,
           y: y - baseRadius * 0.35,
-          text: labelOverride ?? 'Parfait',
+          text: labelOverride ?? tr.judgePerfect,
           color: emerald,
           life: 0,
           maxLife: 0.68,
@@ -634,7 +636,7 @@ export function GameSessionView({
         textsRef.current.push({
           x,
           y: y - baseRadius * 0.35,
-          text: labelOverride ?? 'Bien',
+          text: labelOverride ?? tr.judgeGood,
           color: isDark ? '#FBBF24' : '#B45309',
           life: 0,
           maxLife: 0.62,
@@ -656,7 +658,7 @@ export function GameSessionView({
         textsRef.current.push({
           x,
           y: y - baseRadius * 0.2,
-          text: labelOverride ?? 'Raté',
+          text: labelOverride ?? tr.judgeMiss,
           color: red,
           life: 0,
           maxLife: 0.68,
@@ -704,7 +706,7 @@ export function GameSessionView({
         s.combo = 0;
         s.miss += 1;
         keyFlashRef.current.set(note.key, { ts: performance.now(), tone: 'rate' });
-        spawnBurst(nx, ny, 'rate', baseRadius, 'Relâché');
+        spawnBurst(nx, ny, 'rate', baseRadius, tFor(settingsRef.current.language).judgeReleased);
         if (settingsRef.current.sfxEnabled) {
           audioEngine.playMiss(settingsRef.current.sfxVolume);
         }
@@ -2023,7 +2025,11 @@ export function GameSessionView({
         ctx.font = '600 15px "Manrope", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`Préparez-vous · ${Math.max(0.1, waitLeft).toFixed(1)} s`, width / 2, 68);
+        ctx.fillText(
+          tFor(settingsRef.current.language).getReady(Math.max(0.1, waitLeft).toFixed(1)),
+          width / 2,
+          68
+        );
         ctx.restore();
       }
 
@@ -2118,6 +2124,9 @@ export function GameSessionView({
     spawnBurst,
   ]);
 
+  const t = tFor(settings.language);
+  const locale = LOCALE_BY_LANG[settings.language];
+
   return (
     <div
       className="fixed inset-0 z-30 flex flex-col select-none anim-fade-in"
@@ -2131,19 +2140,19 @@ export function GameSessionView({
           <div className="flex items-center gap-5 sm:gap-7 min-w-0">
             <div className="flex items-baseline gap-2">
               <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Score
+                {t.score}
               </span>
               <span
                 className="font-mono-tabular text-base sm:text-lg font-semibold"
                 style={{ color: 'var(--text-primary)' }}
               >
-                {hud.score.toLocaleString('fr-FR')}
+                {hud.score.toLocaleString(locale)}
               </span>
             </div>
 
             <div className="flex items-baseline gap-2">
               <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Combo
+                {t.combo}
               </span>
               <span
                 className="font-mono-tabular text-base sm:text-lg font-semibold"
@@ -2157,7 +2166,7 @@ export function GameSessionView({
 
             <div className="hidden sm:flex items-baseline gap-2">
               <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Précision
+                {t.accuracy}
               </span>
               <span
                 className="font-mono-tabular text-base font-semibold"
@@ -2184,7 +2193,7 @@ export function GameSessionView({
                 })
               }
               className="glass-chip-btn px-2.5 h-9 rounded-xl font-mono-tabular text-xs font-medium cursor-pointer uppercase"
-              title="Changer la disposition clavier"
+              title={t.changeLayoutTitle}
             >
               {settings.keyboardLayout}
             </button>
@@ -2193,8 +2202,8 @@ export function GameSessionView({
               type="button"
               onClick={onTogglePause}
               className="glass-chip-btn w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer"
-              aria-label="Mettre en pause"
-              title="Pause (Échap)"
+              aria-label={t.pauseAria}
+              title={t.pauseTitle}
             >
               <Pause className="w-4 h-4" />
             </button>
@@ -2222,13 +2231,13 @@ export function GameSessionView({
           ref={canvasRef}
           className="block w-full h-full touch-none select-none cursor-pointer"
           onContextMenu={(e) => e.preventDefault()}
-          aria-label="Zone de jeu Dancing Dove"
+          aria-label={t.canvasGameAria}
         />
 
         {!readyAudio && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="glass-modal px-5 py-3 rounded-2xl text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Chargement de la piste audio…
+              {t.loadingAudio}
             </div>
           </div>
         )}

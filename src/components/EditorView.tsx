@@ -25,6 +25,7 @@ import {
   normalizeKeyChar,
   parseAndValidateChart,
 } from '../lib/charts';
+import { tFor } from '../lib/i18n';
 import type { ChartData, ChartNote, ConfirmDialogConfig, SettingsState, ThemeMode } from '../types/game';
 
 interface EditorViewProps {
@@ -69,6 +70,7 @@ export function EditorView({
   theme,
   active = true,
 }: EditorViewProps) {
+  const t = tFor(settings.language);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
@@ -463,7 +465,7 @@ export function EditorView({
         if (selectedIdRef.current) {
           e.preventDefault();
           deleteNote(selectedIdRef.current);
-          onToast('Note supprimée.', 'neutral');
+          onToast(tFor(settings.language).editorNoteDeletedToast, 'neutral');
         }
         return;
       }
@@ -497,7 +499,7 @@ export function EditorView({
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [addNoteAtCrosshair, deleteNote, finishActiveTap, handleTapGenerate, onToast, togglePlay]);
+  }, [addNoteAtCrosshair, deleteNote, finishActiveTap, handleTapGenerate, onToast, settings.language, togglePlay]);
 
   // Canvas click: select existing note OR move crosshair
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -759,12 +761,12 @@ export function EditorView({
       const hasAudio = await exportChartBundleDownload(chart, audioUrl, audioName);
       onToast(
         hasAudio
-          ? 'Carte et musique exportées en JSON.'
-          : 'Carte exportée au format JSON.',
+          ? t.toastExportedWithAudioJson
+          : t.toastExportedJson,
         'success'
       );
     } catch {
-      onToast('Impossible d’exporter cette carte.', 'danger');
+      onToast(t.toastExportError, 'danger');
     } finally {
       setIsExporting(false);
     }
@@ -773,7 +775,7 @@ export function EditorView({
   const handleImportJson = async (file: File) => {
     try {
       const text = await file.text();
-      const parsed = parseAndValidateChart(text);
+      const parsed = parseAndValidateChart(text, settings.language);
       if (!parsed.ok) {
         onToast(parsed.error, 'danger');
         return;
@@ -783,28 +785,25 @@ export function EditorView({
         try {
           const decoded = await decodeEmbeddedAudio(parsed.audio);
           onLoadAudioUrl(decoded.url, decoded.name);
-          onToast(
-            `Carte et musique importées : ${parsed.chart.notes.length} notes.`,
-            'success'
-          );
+          onToast(t.toastImportedWithAudio(parsed.chart.notes.length), 'success');
         } catch {
-          onToast(`Carte importée (${parsed.chart.notes.length} notes), audio illisible.`, 'warning');
+          onToast(t.toastImportedAudioUnreadable(parsed.chart.notes.length), 'warning');
         }
       } else {
-        onToast(`Carte importée : ${parsed.chart.notes.length} notes.`, 'success');
+        onToast(t.toastImportedChart(parsed.chart.notes.length), 'success');
       }
       setSelectedNoteId(null);
       seekTo(0);
     } catch {
-      onToast('Impossible de lire ce fichier JSON.', 'danger');
+      onToast(t.toastJsonReadError, 'danger');
     }
   };
 
   const handleClearAll = () => {
     onConfirm({
-      title: 'Effacer toutes les notes ?',
-      message: 'Cette action supprimera les notes actuellement présentes dans l’éditeur.',
-      confirmLabel: 'Tout effacer',
+      title: t.editorClearAllTitle,
+      message: t.editorClearAllMsg,
+      confirmLabel: t.clearAll,
       destructive: true,
       onConfirm: () => {
         onChangeChart({ ...chart, notes: [] });
@@ -812,7 +811,7 @@ export function EditorView({
         setTapHistory([]);
         setLastTapped(null);
         seekTo(0);
-        onToast('Éditeur vidé.', 'neutral');
+        onToast(t.editorClearedToast, 'neutral');
       },
     });
   };
@@ -822,7 +821,7 @@ export function EditorView({
     if (audioRef.current) {
       audioRef.current.pause();
     }
-    onChangeChart(createEmptyEditorChart());
+    onChangeChart(createEmptyEditorChart(settings.language));
     onClearAudio();
     setSelectedNoteId(null);
     setTapHistory([]);
@@ -830,14 +829,18 @@ export function EditorView({
     recentTapKeysRef.current = [];
     setCrosshair({ x: 0.5, y: 0.5 });
     seekTo(0);
-    onToast('Nouveau projet créé.', 'success');
+    onToast(t.editorNewProjectToast, 'success');
   };
 
   const handleNewProject = () => {
+    const trimmed = chart.title.trim();
     const hasContent =
       chart.notes.length > 0 ||
       Boolean(audioName) ||
-      (chart.title.trim() !== '' && chart.title.trim() !== 'Nouvelle carte');
+      (trimmed !== '' &&
+        trimmed !== 'Nouvelle carte' &&
+        trimmed !== 'New chart' &&
+        trimmed !== 'Nieuwe chart');
 
     if (!hasContent) {
       resetToNewProject();
@@ -845,10 +848,9 @@ export function EditorView({
     }
 
     onConfirm({
-      title: 'Créer un nouveau projet ?',
-      message:
-        'Le brouillon actuel (notes, titre et piste audio chargée) sera réinitialisé.',
-      confirmLabel: 'Nouveau projet',
+      title: t.editorNewProjectTitle,
+      message: t.editorNewProjectMsg,
+      confirmLabel: t.newProject,
       destructive: true,
       onConfirm: resetToNewProject,
     });
@@ -870,11 +872,11 @@ export function EditorView({
                 type="button"
                 onClick={onBackToMenu}
                 className="glass-chip-btn px-3 h-9 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                title="Retour au menu principal"
+                title={t.backToMenu}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Menu principal</span>
-                <span className="sm:hidden">Menu</span>
+                <span className="hidden sm:inline">{t.backToMenu}</span>
+                <span className="sm:hidden">{t.backToMenuShort}</span>
               </button>
             )}
 
@@ -886,7 +888,7 @@ export function EditorView({
 
             <label className="flex items-center gap-2 min-w-[140px] max-w-[240px]">
               <span className="text-[11px] uppercase tracking-wider shrink-0 hidden md:inline" style={{ color: 'var(--text-secondary)' }}>
-                Titre
+                {t.editorTitleLabel}
               </span>
               <input
                 type="text"
@@ -898,14 +900,14 @@ export function EditorView({
                   borderColor: 'var(--glass-border-strong)',
                   color: 'var(--text-primary)',
                 }}
-                placeholder="Nom de la carte"
-                aria-label="Titre de la carte"
+                placeholder={t.editorTitlePlaceholder}
+                aria-label={t.editorTitleAria}
               />
             </label>
 
             <label className="flex items-center gap-1.5 shrink-0 text-xs">
               <span className="hidden md:inline" style={{ color: 'var(--text-secondary)' }}>
-                Approche
+                {t.editorApproachLabel}
               </span>
               <input
                 type="number"
@@ -922,7 +924,7 @@ export function EditorView({
                   borderColor: 'var(--glass-border-strong)',
                   color: 'var(--text-primary)',
                 }}
-                aria-label="Temps d’approche en secondes"
+                aria-label={t.editorApproachAria}
               />
               <span className="font-mono-tabular text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                 s
@@ -933,8 +935,8 @@ export function EditorView({
               type="button"
               onClick={() => setMapSettingsOpen(true)}
               className="hidden sm:inline-flex items-center gap-0.5 cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/5 transition-colors"
-              title="Modifier la difficulté et le nom de la chanson"
-              aria-label={`Difficulté ${chart.difficulty ?? 3} sur 5 étoiles`}
+              title={t.editorStarsTitle}
+              aria-label={t.starsLabel(chart.difficulty ?? 3)}
             >
               {Array.from({ length: 5 }).map((_, idx) => {
                 const filled = idx < (chart.difficulty ?? 3);
@@ -952,7 +954,7 @@ export function EditorView({
               className="font-mono-tabular text-xs shrink-0 hidden sm:inline"
               style={{ color: 'var(--text-secondary)' }}
             >
-              · {chart.notes.length} {chart.notes.length > 1 ? 'notes' : 'note'}
+              · {chart.notes.length} {t.notesWord(chart.notes.length)}
             </span>
           </div>
 
@@ -962,10 +964,10 @@ export function EditorView({
               type="button"
               onClick={() => setMapSettingsOpen(true)}
               className="glass-chip-btn px-2.5 sm:px-3 h-9 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              title="Réglages de la carte (nom de la chanson, difficulté)"
+              title={t.editorSettingsTitle}
             >
               <Settings2 className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Réglages</span>
+              <span className="hidden md:inline">{t.editorSettingsBtn}</span>
             </button>
 
             <button
@@ -973,11 +975,11 @@ export function EditorView({
               onClick={handleNewProject}
               className="glass-chip-btn px-2.5 sm:px-3 h-9 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               style={{ borderColor: 'var(--accent-border)', color: 'var(--accent)' }}
-              title="Repartir sur une carte vierge"
+              title={t.editorNewTitle}
             >
               <FilePlus2 className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Nouveau projet</span>
-              <span className="xl:hidden">Nouveau</span>
+              <span className="hidden xl:inline">{t.newProject}</span>
+              <span className="xl:hidden">{t.editorNewShort}</span>
             </button>
 
             <input
@@ -995,10 +997,10 @@ export function EditorView({
               type="button"
               onClick={() => jsonInputRef.current?.click()}
               className="glass-chip-btn px-2.5 sm:px-3 h-9 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              title="Importer une carte JSON"
+              title={t.editorImportTitle}
             >
               <Upload className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Importer</span>
+              <span className="hidden md:inline">{t.import}</span>
             </button>
 
             <button
@@ -1006,10 +1008,10 @@ export function EditorView({
               onClick={() => void handleExportJson()}
               disabled={chart.notes.length === 0 || isExporting}
               className="glass-chip-btn px-2.5 sm:px-3 h-9 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-45"
-              title={audioName ? 'Exporter la carte avec la musique' : 'Exporter la carte'}
+              title={audioName ? t.exportWithAudioTitle : t.exportOnlyTitle}
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">{isExporting ? 'Export…' : 'Exporter'}</span>
+              <span className="hidden md:inline">{isExporting ? t.editorExporting : t.export}</span>
             </button>
 
             {onSaveToLibrary && (
@@ -1018,10 +1020,10 @@ export function EditorView({
                 onClick={() => onSaveToLibrary(chart)}
                 disabled={chart.notes.length === 0}
                 className="glass-chip-btn px-2.5 sm:px-3 h-9 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-45"
-                title="Enregistrer dans la bibliothèque de cartes"
+                title={t.editorSaveTitle}
               >
                 <Save className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Enregistrer</span>
+                <span className="hidden md:inline">{t.save}</span>
               </button>
             )}
 
@@ -1031,10 +1033,10 @@ export function EditorView({
               disabled={chart.notes.length === 0}
               className="gd-bevel-btn px-3.5 h-9 rounded-xl text-xs font-bold uppercase tracking-wide text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-45"
               style={{ background: 'var(--accent-solid)' }}
-              title="Tester la carte en jeu"
+              title={t.editorTestTitle}
             >
               <PlayCircle className="w-3.5 h-3.5" />
-              Tester
+              {t.editorTestBtn}
             </button>
           </div>
         </div>
@@ -1056,7 +1058,7 @@ export function EditorView({
               ref={canvasRef}
               onClick={handleCanvasClick}
               className="block w-full h-full cursor-crosshair"
-              aria-label="Zone de placement des notes"
+              aria-label={t.editorCanvasAria}
             />
           </div>
 
@@ -1065,8 +1067,9 @@ export function EditorView({
             style={{ color: 'var(--text-secondary)' }}
           >
             <span>
-              Cliquez pour placer le viseur (A–Z), ou maintenez{' '}
-              <strong className="font-mono-tabular">Entrée</strong> pour un HOLD.
+              {t.editorHintPre}
+              <strong className="font-mono-tabular">{t.editorHintBold}</strong>
+              {t.editorHintPost}
             </span>
             <span className="font-mono-tabular shrink-0">
               x {crosshair.x.toFixed(2)} · y {crosshair.y.toFixed(2)}
@@ -1093,7 +1096,7 @@ export function EditorView({
                   className="font-display text-sm font-semibold truncate"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  Notes placées
+                  {t.editorPlacedNotes}
                 </h3>
                 <span
                   className="font-mono-tabular text-xs shrink-0"
@@ -1110,7 +1113,7 @@ export function EditorView({
                   className="text-xs font-medium cursor-pointer hover:underline whitespace-nowrap shrink-0"
                   style={{ color: 'var(--danger)' }}
                 >
-                  Tout effacer
+                  {t.clearAll}
                 </button>
               )}
             </div>
@@ -1121,7 +1124,7 @@ export function EditorView({
                 style={{ color: 'var(--text-secondary)' }}
               >
                 <span className="truncate">
-                  Durée HOLD{' '}
+                  {t.editorHoldDurationLabel}{' '}
                   <strong
                     className="font-mono-tabular"
                     style={{ color: 'var(--text-primary)' }}
@@ -1157,7 +1160,7 @@ export function EditorView({
                 className="px-4 py-8 text-xs text-center leading-relaxed"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                Aucune note pour le moment. Cliquez sur la zone et pressez une lettre A–Z.
+                {t.editorEmptyNotes}
               </p>
             ) : (
               <div className="divide-y" style={{ borderColor: 'var(--glass-border)' }}>
@@ -1202,8 +1205,8 @@ export function EditorView({
                               e.currentTarget.blur();
                             }
                           }}
-                          aria-label={`Touche de la note à ${formatTime(n.time)}`}
-                          title="Cliquer et taper A–Z pour changer la lettre"
+                          aria-label={t.editorNoteKeyAria(formatTime(n.time))}
+                          title={t.editorNoteKeyTitle}
                           className="w-7 h-7 rounded-lg border text-center font-display text-sm font-bold uppercase bg-transparent focus:outline-none transition-colors shrink-0 cursor-text"
                           style={{
                             color: selected ? 'var(--accent)' : 'var(--text-primary)',
@@ -1241,8 +1244,8 @@ export function EditorView({
                           }}
                           className="w-7 h-7 rounded-lg flex items-center justify-center opacity-65 hover:opacity-100 cursor-pointer transition-opacity shrink-0"
                           style={{ color: 'var(--danger)' }}
-                          aria-label={`Supprimer la note ${n.key}`}
-                          title="Supprimer (Retour arrière)"
+                          aria-label={t.editorDeleteNoteAria(n.key)}
+                          title={t.editorDeleteNoteTitle}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1266,8 +1269,8 @@ export function EditorView({
               onClick={togglePlay}
               className="w-9 h-9 rounded-xl text-white flex items-center justify-center cursor-pointer transition-transform active:scale-95"
               style={{ background: 'var(--accent-solid)' }}
-              aria-label={isPlaying ? 'Pause' : 'Lecture'}
-              title={isPlaying ? 'Pause (Espace)' : 'Lecture (Espace)'}
+              aria-label={isPlaying ? t.editorPauseAria : t.editorPlayAria}
+              title={isPlaying ? t.editorPauseTitle : t.editorPlayTitle}
             >
               {isPlaying ? (
                 <Pause className="w-4 h-4" />
@@ -1280,7 +1283,7 @@ export function EditorView({
               type="button"
               onClick={() => setSpeed((s) => (s === 1 ? 0.5 : 1))}
               className="glass-chip-btn px-2.5 h-9 rounded-xl font-mono-tabular text-xs font-medium cursor-pointer whitespace-nowrap"
-              title="Vitesse de lecture"
+              title={t.editorSpeedTitle}
             >
               {speed === 0.5 ? '0.5×' : '1×'}
             </button>
@@ -1300,7 +1303,7 @@ export function EditorView({
               type="button"
               onClick={() => audioInputRef.current?.click()}
               className="glass-chip-btn px-2.5 h-9 rounded-xl text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              title={audioName ?? 'Charger une piste audio'}
+              title={audioName ?? t.editorLoadAudioTitle}
             >
               <Music className="w-3.5 h-3.5" />
               <span className="max-w-[110px] truncate">{audioName ?? 'Audio'}</span>
@@ -1312,8 +1315,8 @@ export function EditorView({
                 onClick={onClearAudio}
                 className="glass-chip-btn w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer"
                 style={{ color: 'var(--danger)' }}
-                aria-label="Retirer l’audio"
-                title="Retirer l’audio"
+                aria-label={t.editorRemoveAudioAria}
+                title={t.editorRemoveAudioAria}
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -1326,7 +1329,7 @@ export function EditorView({
               <span style={{ color: 'var(--text-primary)' }}>{formatTime(currentTime)}</span>
               {lastTapped ? (
                 <span className="truncate px-2" style={{ color: 'var(--text-secondary)' }}>
-                  Note <strong style={{ color: 'var(--text-primary)' }}>{lastTapped.key}</strong> ·{' '}
+                  {t.editorLastNotePrefix} <strong style={{ color: 'var(--text-primary)' }}>{lastTapped.key}</strong> ·{' '}
                   {formatTime(lastTapped.time)}
                   {lastTapped.duration ? (
                     <span className="font-semibold ml-1.5" style={{ color: 'var(--highlight)' }}>
@@ -1336,7 +1339,7 @@ export function EditorView({
                 </span>
               ) : (
                 <span className="hidden sm:inline truncate px-2" style={{ color: 'var(--text-secondary)' }}>
-                  Espace Lecture · Entrée Hold · A–Z Placer
+                  {t.editorBottomHint}
                 </span>
               )}
               <span style={{ color: 'var(--text-secondary)' }}>{formatTime(duration)}</span>
@@ -1346,7 +1349,7 @@ export function EditorView({
               ref={timelineRef}
               onClick={handleTimelineScrub}
               role="slider"
-              aria-label="Ligne temporelle"
+              aria-label={t.editorTimelineAria}
               aria-valuemin={0}
               aria-valuemax={Math.round(duration)}
               aria-valuenow={Math.round(currentTime)}
@@ -1411,7 +1414,7 @@ export function EditorView({
                 borderColor: 'var(--glass-border)',
               }}
               role="radiogroup"
-              aria-label="Touches générées"
+              aria-label={t.editorKeyPoolAria}
             >
               {(['home', 'alpha'] as TapKeyPoolId[]).map((id) => {
                 const activePool = tapPool === id;
@@ -1439,8 +1442,8 @@ export function EditorView({
               disabled={tapHistory.length === 0}
               onClick={handleUndoTap}
               className="glass-chip-btn w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer disabled:opacity-40"
-              aria-label="Annuler la dernière note tapée"
-              title="Annuler la dernière note tapée"
+              aria-label={t.editorUndoAria}
+              title={t.editorUndoAria}
             >
               <Undo2 className="w-4 h-4" />
             </button>
@@ -1462,9 +1465,9 @@ export function EditorView({
               style={{
                 background: tapFlash || holdRecording ? 'var(--highlight)' : 'var(--accent-solid)',
               }}
-              title="Taper en rythme (maintenez Entrée pour un HOLD)"
+              title={t.editorTapTitle}
             >
-              {holdRecording ? 'HOLD en cours…' : 'Taper le rythme'}
+              {holdRecording ? t.editorTapHoldActive : t.editorTapBtn}
             </button>
           </div>
         </div>
@@ -1477,7 +1480,7 @@ export function EditorView({
           onClick={() => setMapSettingsOpen(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Réglages de la carte"
+          aria-label={t.editorMapSettingsTitle}
         >
           <div
             className="glass-modal w-full max-w-md rounded-2xl p-5 sm:p-6 space-y-5 shadow-2xl"
@@ -1489,13 +1492,13 @@ export function EditorView({
                 className="font-display text-lg font-bold tracking-tight"
                 style={{ color: 'var(--text-primary)' }}
               >
-                Réglages de la carte
+                {t.editorMapSettingsTitle}
               </h2>
               <button
                 type="button"
                 onClick={() => setMapSettingsOpen(false)}
                 className="glass-chip-btn w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
-                aria-label="Fermer"
+                aria-label={t.close}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1508,14 +1511,14 @@ export function EditorView({
                   className="text-xs font-semibold uppercase tracking-wider"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Nom de la chanson
+                  {t.editorSongNameLabel}
                 </span>
                 <input
                   type="text"
                   value={chart.title}
                   maxLength={60}
                   onChange={(e) => onChangeChart({ ...chart, title: e.target.value })}
-                  placeholder="Ex : Stratosphere"
+                  placeholder={t.editorSongNamePlaceholder}
                   className="w-full h-10 px-3 rounded-xl border text-sm font-medium focus:outline-none"
                   style={{
                     background: 'var(--glass-bg-subtle)',
@@ -1531,7 +1534,7 @@ export function EditorView({
                   className="text-xs font-semibold uppercase tracking-wider"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Artiste (optionnel)
+                  {t.editorArtistLabel}
                 </span>
                 <input
                   type="text"
@@ -1543,7 +1546,7 @@ export function EditorView({
                       artist: e.target.value.trim() ? e.target.value : undefined,
                     })
                   }
-                  placeholder="Ex : Creo"
+                  placeholder={t.editorArtistPlaceholder}
                   className="w-full h-10 px-3 rounded-xl border text-sm focus:outline-none"
                   style={{
                     background: 'var(--glass-bg-subtle)',
@@ -1560,13 +1563,13 @@ export function EditorView({
                     className="font-semibold uppercase tracking-wider"
                     style={{ color: 'var(--text-secondary)' }}
                   >
-                    Difficulté
+                    {t.editorDifficultyLabel}
                   </span>
                   <span
                     className="font-mono-tabular font-bold"
                     style={{ color: '#FBBF24' }}
                   >
-                    {chart.difficulty ?? 3} / 5 étoiles
+                    {t.starsLabel(chart.difficulty ?? 3)}
                   </span>
                 </div>
                 <div
@@ -1576,7 +1579,7 @@ export function EditorView({
                     borderColor: 'var(--glass-border)',
                   }}
                   role="radiogroup"
-                  aria-label="Difficulté de 1 à 5 étoiles"
+                  aria-label={t.editorDifficultyAria}
                 >
                   {[1, 2, 3, 4, 5].map((value) => {
                     const currentDiff = chart.difficulty ?? 3;
@@ -1593,7 +1596,7 @@ export function EditorView({
                           background:
                             currentDiff === value ? 'rgba(251, 191, 36, 0.16)' : 'transparent',
                         }}
-                        title={`${value} étoile${value > 1 ? 's' : ''}`}
+                        title={t.editorStarTooltip(value)}
                       >
                         <Star
                           className={`w-5 h-5 ${activeStar ? 'fill-current' : 'opacity-30'}`}
@@ -1611,7 +1614,7 @@ export function EditorView({
                   className="font-semibold uppercase tracking-wider"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Temps d’approche
+                  {t.editorApproachTimeLabel}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <input
@@ -1645,7 +1648,7 @@ export function EditorView({
                 className="gd-bevel-btn px-5 h-10 rounded-xl text-xs font-bold uppercase tracking-wide text-white cursor-pointer"
                 style={{ background: 'var(--accent-solid)' }}
               >
-                Fermer
+                {t.close}
               </button>
             </div>
           </div>

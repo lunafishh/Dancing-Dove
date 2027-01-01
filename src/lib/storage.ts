@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   wallpaperBlur: 6,
   audioOffsetMs: 0,
   keyboardLayout: 'azerty',
+  language: 'fr',
 };
 
 export function loadTheme(): ThemeMode {
@@ -88,6 +89,10 @@ export function loadSettings(): SettingsState {
         parsed.keyboardLayout === 'azerty' || parsed.keyboardLayout === 'qwerty'
           ? parsed.keyboardLayout
           : DEFAULT_SETTINGS.keyboardLayout,
+      language:
+        parsed.language === 'fr' || parsed.language === 'en' || parsed.language === 'nl'
+          ? parsed.language
+          : DEFAULT_SETTINGS.language,
     };
   } catch {
     return DEFAULT_SETTINGS;

@@ -8,7 +8,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { audioEngine } from '../lib/audio';
-import type { ThemeMode } from '../types/game';
+import { LANGUAGE_OPTIONS, tFor } from '../lib/i18n';
+import type { Language, ThemeMode } from '../types/game';
 import { DoveLogo } from './DoveLogo';
 
 interface MainMenuViewProps {
@@ -19,6 +20,8 @@ interface MainMenuViewProps {
   sfxEnabled: boolean;
   sfxVolume: number;
   onToggleSfx: () => void;
+  language: Language;
+  onChangeLanguage: (language: Language) => void;
   theme: ThemeMode;
   active: boolean;
 }
@@ -41,12 +44,15 @@ export function MainMenuView({
   sfxEnabled,
   sfxVolume,
   onToggleSfx,
+  language,
+  onChangeLanguage,
   theme,
   active,
 }: MainMenuViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const themeRef = useRef(theme);
   themeRef.current = theme;
+  const t = tFor(language);
 
   // Enter key opens the map choice screen immediately from the title screen
   useEffect(() => {
@@ -235,7 +241,7 @@ export function MainMenuView({
             className="mt-2.5 text-sm tracking-wide"
             style={{ color: 'var(--text-secondary)' }}
           >
-            Jeu de rythme au clavier
+            {t.menuSubtitle}
           </p>
 
           {/* Primary Menu Buttons */}
@@ -247,7 +253,7 @@ export function MainMenuView({
               className="menu-cta-primary w-full h-14 rounded-2xl text-white font-display text-base font-extrabold tracking-[0.12em] uppercase flex items-center justify-center gap-3 cursor-pointer whitespace-nowrap"
             >
               <Play className="w-5 h-5 fill-current" />
-              Jouer
+              {t.menuPlay}
             </button>
 
             <button
@@ -257,7 +263,7 @@ export function MainMenuView({
               className="menu-cta-secondary w-full h-12 rounded-2xl font-display text-sm font-bold tracking-[0.08em] uppercase flex items-center justify-center gap-2.5 cursor-pointer whitespace-nowrap"
             >
               <LayoutGrid className="w-4 h-4 opacity-80" style={{ color: 'var(--accent)' }} />
-              Modes / Cartes
+              {t.menuModesMaps}
             </button>
 
             <button
@@ -267,7 +273,7 @@ export function MainMenuView({
               className="menu-cta-secondary w-full h-12 rounded-2xl font-display text-sm font-bold tracking-[0.08em] uppercase flex items-center justify-center gap-2.5 cursor-pointer whitespace-nowrap"
             >
               <SlidersHorizontal className="w-4 h-4 opacity-80" style={{ color: '#22D3EE' }} />
-              Éditeur de carte
+              {t.menuEditor}
             </button>
 
             <button
@@ -277,13 +283,13 @@ export function MainMenuView({
               className="menu-cta-secondary w-full h-11 rounded-2xl font-display text-xs font-semibold tracking-[0.1em] uppercase flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap opacity-90"
             >
               <Settings className="w-4 h-4 opacity-75" />
-              Paramètres
+              {t.menuSettings}
             </button>
           </div>
         </div>
       </main>
 
-      {/* Bottom subtle shortcuts & sound toggle */}
+      {/* Bottom subtle shortcuts, quick language switcher & sound toggle */}
       <footer className="relative z-10 pb-safe px-5 py-4 shrink-0">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
           <div
@@ -292,49 +298,82 @@ export function MainMenuView({
           >
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <kbd className="font-mono-tabular px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[10px]">
-                Entrée
+                {t.menuKeyEnter}
               </kbd>
-              <span>Jouer</span>
+              <span>{t.menuHintPlay}</span>
             </span>
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <kbd className="font-mono-tabular px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[10px]">
                 A–Z
               </kbd>
-              <span>Notes</span>
+              <span>{t.menuHintNotes}</span>
             </span>
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <kbd className="font-mono-tabular px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[10px]">
-                Maint. Entrée
+                {t.menuKeyHoldEnter}
               </kbd>
-              <span>Hold</span>
+              <span>{t.menuHintHold}</span>
             </span>
             <span aria-hidden="true" className="hidden sm:inline">·</span>
             <span className="hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap">
               <kbd className="font-mono-tabular px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[10px]">
-                Échap
+                {t.menuKeyEscape}
               </kbd>
-              <span>Pause</span>
+              <span>{t.menuHintPause}</span>
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              audioEngine.unlock();
-              onToggleSfx();
-            }}
-            className="glass-chip-btn w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
-            aria-label={sfxEnabled ? 'Couper le son' : 'Activer le son'}
-            title={sfxEnabled ? 'Son activé' : 'Son coupé'}
-          >
-            {sfxEnabled ? (
-              <Volume2 className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-            ) : (
-              <VolumeX className="w-4 h-4" style={{ color: 'var(--text-secondary)' }} />
-            )}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <div
+              className="p-0.5 rounded-xl border inline-flex items-center gap-0.5"
+              style={{
+                background: 'var(--glass-bg-subtle)',
+                borderColor: 'var(--glass-border)',
+              }}
+              role="radiogroup"
+              aria-label={t.languageLabel}
+            >
+              {LANGUAGE_OPTIONS.map((opt) => {
+                const isSelected = language === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    title={opt.label}
+                    onClick={() => onChangeLanguage(opt.id)}
+                    className="px-2 h-8 rounded-lg font-mono-tabular text-[11px] font-semibold cursor-pointer transition-colors"
+                    style={{
+                      background: isSelected ? 'var(--accent-solid)' : 'transparent',
+                      color: isSelected ? '#FFFFFF' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {opt.short}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.unlock();
+                onToggleSfx();
+              }}
+              className="glass-chip-btn w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
+              aria-label={sfxEnabled ? t.muteSfx : t.unmuteSfx}
+              title={sfxEnabled ? t.soundOnTitle : t.soundOffTitle}
+            >
+              {sfxEnabled ? (
+                <Volume2 className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+              ) : (
+                <VolumeX className="w-4 h-4" style={{ color: 'var(--text-secondary)' }} />
+              )}
+            </button>
+          </div>
         </div>
       </footer>
     </div>

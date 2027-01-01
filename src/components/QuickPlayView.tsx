@@ -1,5 +1,6 @@
 import { Play, Star } from 'lucide-react';
 import { DIFFICULTY_PRESETS } from '../lib/charts';
+import { LOCALE_BY_LANG, tFor } from '../lib/i18n';
 import type {
   BestScoreRecord,
   Difficulty,
@@ -19,11 +20,11 @@ interface QuickPlayViewProps {
 
 const DIFF_META: Record<
   Difficulty,
-  { stars: number; accent: string; tag: string }
+  { stars: number; accent: string }
 > = {
-  facile: { stars: 2, accent: '#22C55E', tag: 'Détente' },
-  normal: { stars: 4, accent: '#F59E0B', tag: 'Standard' },
-  difficile: { stars: 6, accent: '#EC4899', tag: 'Intense' },
+  facile: { stars: 2, accent: '#22C55E' },
+  normal: { stars: 4, accent: '#F59E0B' },
+  difficile: { stars: 6, accent: '#EC4899' },
 };
 
 const ORDER: Difficulty[] = ['facile', 'normal', 'difficile'];
@@ -37,8 +38,10 @@ export function QuickPlayView({
   onStart,
   onOpenMaps,
 }: QuickPlayViewProps) {
-  const preset = DIFFICULTY_PRESETS[difficulty];
+  const t = tFor(settings.language);
+  const locale = LOCALE_BY_LANG[settings.language];
   const meta = DIFF_META[difficulty];
+  const diffCopy = t.difficulties[difficulty];
   const record = bestScores[`quick:${difficulty}`];
 
   return (
@@ -53,7 +56,7 @@ export function QuickPlayView({
             Dancing Dove
           </h2>
           <p className="text-sm sm:text-base" style={{ color: 'var(--text-secondary)' }}>
-            Sessions rythmées de 45 s sur clavier {settings.keyboardLayout.toUpperCase()}.
+            {t.quickPlaySubtitle(settings.keyboardLayout.toUpperCase())}
           </p>
         </div>
 
@@ -65,7 +68,7 @@ export function QuickPlayView({
             borderColor: 'var(--glass-border-strong)',
           }}
           role="radiogroup"
-          aria-label="Disposition clavier"
+          aria-label={t.keyboardLayoutAria}
         >
           {(['azerty', 'qwerty'] as KeyboardLayout[]).map((layout) => {
             const active = settings.keyboardLayout === layout;
@@ -90,10 +93,11 @@ export function QuickPlayView({
       </div>
 
       {/* Geometry Dash style beveled difficulty cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5" role="radiogroup" aria-label="Niveau de difficulté">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5" role="radiogroup" aria-label={t.difficultyAria}>
         {ORDER.map((id) => {
           const p = DIFFICULTY_PRESETS[id];
           const dm = DIFF_META[id];
+          const copy = t.difficulties[id];
           const active = difficulty === id;
           const rec = bestScores[`quick:${id}`];
 
@@ -121,7 +125,7 @@ export function QuickPlayView({
                   className="font-display text-lg font-extrabold uppercase tracking-tight"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  {p.label}
+                  {copy.label}
                 </span>
                 {rec && (
                   <span
@@ -151,7 +155,7 @@ export function QuickPlayView({
                 style={{ color: 'var(--text-secondary)' }}
               >
                 <span>{p.spawnInterval.toFixed(2)} s</span>
-                <span>{p.approachTime.toFixed(1)} s approche</span>
+                <span>{p.approachTime.toFixed(1)} s {t.approachSuffix}</span>
               </div>
             </button>
           );
@@ -172,7 +176,7 @@ export function QuickPlayView({
               className="font-display text-base font-bold uppercase"
               style={{ color: 'var(--text-primary)' }}
             >
-              {preset.label} · {meta.tag}
+              {diffCopy.label} · {diffCopy.tag}
             </span>
             <span className="font-mono-tabular text-xs" style={{ color: 'var(--text-secondary)' }}>
               {difficulty === 'facile' ? 'A–L · E R I O' : 'A–Z'}
@@ -180,8 +184,12 @@ export function QuickPlayView({
           </div>
           <div className="font-mono-tabular text-xs" style={{ color: 'var(--text-secondary)' }}>
             {record
-              ? `Record : ${record.score.toLocaleString('fr-FR')} pts · ${record.accuracy.toFixed(1)}% · Grade ${record.grade}`
-              : 'Parfait ±80 ms · Bien ±180 ms · Échap pour mettre en pause'}
+              ? t.quickPlayRecord(
+                  record.score.toLocaleString(locale),
+                  record.accuracy.toFixed(1),
+                  record.grade
+                )
+              : t.quickPlayHint}
           </div>
         </div>
 
@@ -194,7 +202,7 @@ export function QuickPlayView({
           }}
         >
           <Play className="w-5 h-5 fill-current" />
-          Jouer
+          {t.play}
         </button>
       </div>
 
@@ -205,7 +213,7 @@ export function QuickPlayView({
           onClick={onOpenMaps}
           className="glass-chip-btn px-4 h-10 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap"
         >
-          Ouvrir la sélection de cartes
+          {t.openMapSelect}
         </button>
       </div>
     </div>

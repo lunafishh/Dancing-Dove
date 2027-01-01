@@ -17,6 +17,7 @@ import {
   formatTimeShort,
   parseAndValidateChart,
 } from '../lib/charts';
+import { LOCALE_BY_LANG, tFor } from '../lib/i18n';
 import type {
   BestScoreRecord,
   ChartData,
@@ -122,6 +123,8 @@ export function CustomChartView({
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortKey>('stars');
+  const t = tFor(settings.language);
+  const locale = LOCALE_BY_LANG[settings.language];
 
   const allMaps = useMemo<PlayableMapEntry[]>(() => {
     const entries: PlayableMapEntry[] = [];
@@ -176,13 +179,13 @@ export function CustomChartView({
       : [...allMaps];
 
     list.sort((a, b) => {
-      if (sortBy === 'title') return a.chart.title.localeCompare(b.chart.title, 'fr');
+      if (sortBy === 'title') return a.chart.title.localeCompare(b.chart.title, settings.language);
       if (sortBy === 'notes') return b.chart.notes.length - a.chart.notes.length;
       if (sortBy === 'duration') return b.duration - a.duration;
       return b.stars - a.stars;
     });
     return list;
-  }, [allMaps, query, sortBy]);
+  }, [allMaps, query, settings.language, sortBy]);
 
   const [selectedId, setSelectedId] = useState<string>(() => {
     if (savedMaps.length > 0) return `saved:${savedMaps[0].id}`;
@@ -203,7 +206,7 @@ export function CustomChartView({
   const handleJsonFile = async (file: File) => {
     try {
       const text = await file.text();
-      const parsed = parseAndValidateChart(text);
+      const parsed = parseAndValidateChart(text, settings.language);
       if (!parsed.ok) {
         onToast(parsed.error, 'danger');
         return;
@@ -230,20 +233,14 @@ export function CustomChartView({
       }
 
       if (decodedAudio) {
-        onToast(
-          `Carte et musique importées : ${parsed.chart.notes.length} notes.`,
-          'success'
-        );
+        onToast(t.toastImportedWithAudio(parsed.chart.notes.length), 'success');
       } else if (audioError) {
-        onToast(
-          `Carte importée (${parsed.chart.notes.length} notes), audio illisible.`,
-          'warning'
-        );
+        onToast(t.toastImportedAudioUnreadable(parsed.chart.notes.length), 'warning');
       } else {
-        onToast(`Carte importée : ${parsed.chart.notes.length} notes.`, 'success');
+        onToast(t.toastImportedChart(parsed.chart.notes.length), 'success');
       }
     } catch {
-      onToast('Impossible de lire ce fichier JSON.', 'danger');
+      onToast(t.toastJsonReadError, 'danger');
     }
   };
 
@@ -258,12 +255,12 @@ export function CustomChartView({
       );
       onToast(
         hasAudio
-          ? `Carte et musique exportées : ${entry.chart.title}`
-          : `Carte exportée : ${entry.chart.title}`,
+          ? t.toastExportedWithAudio(entry.chart.title)
+          : t.toastExportedChart(entry.chart.title),
         'success'
       );
     } catch {
-      onToast('Impossible d’exporter cette carte.', 'danger');
+      onToast(t.toastExportError, 'danger');
     } finally {
       setExportingId(null);
     }
@@ -285,7 +282,7 @@ export function CustomChartView({
   const renderStars = (stars: number, sizeClass = 'w-3 h-3') => {
     const fullCount = Math.max(1, Math.min(5, Math.round(stars)));
     return (
-      <div className="inline-flex items-center gap-0.5" aria-label={`${fullCount} sur 5 étoiles`}>
+      <div className="inline-flex items-center gap-0.5" aria-label={t.starsLabel(fullCount)}>
         {Array.from({ length: 5 }).map((_, i) => (
           <Star
             key={i}
@@ -360,12 +357,14 @@ export function CustomChartView({
               >
                 <span>
                   {selectedMap.chart.artist ||
-                    (selectedMap.source === 'saved' ? 'Création locale' : 'Carte importée')}
+                    (selectedMap.source === 'saved'
+                      ? t.sourceLocalCreation
+                      : t.sourceImportedMap)}
                 </span>
-                <span>Durée {formatTimeShort(selectedMap.duration)}</span>
-                <span>{selectedMap.chart.notes.length} notes</span>
+                <span>{t.durationPrefix} {formatTimeShort(selectedMap.duration)}</span>
+                <span>{selectedMap.chart.notes.length} {t.notesWord(selectedMap.chart.notes.length)}</span>
                 {selectedMap.chart.bpm && <span>{selectedMap.chart.bpm} BPM</span>}
-                <span>Approche {selectedMap.chart.approachTime.toFixed(2)}s</span>
+                <span>{t.approachPrefix} {selectedMap.chart.approachTime.toFixed(2)}s</span>
               </div>
             </div>
 
@@ -390,13 +389,13 @@ export function CustomChartView({
                 className="font-display text-xs font-bold uppercase tracking-wider"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                Record personnel
+                {t.personalBest}
               </span>
               <span
                 className="font-mono-tabular text-[11px]"
                 style={{ color: 'var(--text-muted)' }}
               >
-                {selectedMap?.audioUrl ? 'Audio inclus' : 'Sans audio'}
+                {selectedMap?.audioUrl ? t.audioIncluded : t.noAudio}
               </span>
             </div>
 
@@ -418,14 +417,14 @@ export function CustomChartView({
                     className="font-mono-tabular text-xl font-bold truncate"
                     style={{ color: 'var(--text-primary)' }}
                   >
-                    {selectedRecord.score.toLocaleString('fr-FR')}
+                    {selectedRecord.score.toLocaleString(locale)}
                   </div>
                   <div
                     className="font-mono-tabular text-xs flex flex-wrap items-center gap-x-3 gap-y-0.5"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     <span>{selectedRecord.accuracy.toFixed(1)}%</span>
-                    <span>Combo {selectedRecord.maxCombo}×</span>
+                    <span>{t.combo} {selectedRecord.maxCombo}×</span>
                   </div>
                 </div>
               </div>
@@ -437,7 +436,7 @@ export function CustomChartView({
                   color: 'var(--text-secondary)',
                 }}
               >
-                Aucun record sur cette carte pour le moment.
+                {t.noRecordYet}
               </div>
             )}
           </div>
@@ -445,7 +444,7 @@ export function CustomChartView({
           {/* Keyboard layout switcher */}
           <div className="glass-panel rounded-2xl p-4 flex items-center justify-between gap-3">
             <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>
-              Clavier
+              {t.keyboardLabel}
             </span>
             <div
               className="p-1 rounded-xl border inline-flex items-center gap-1"
@@ -454,7 +453,7 @@ export function CustomChartView({
                 borderColor: 'var(--glass-border)',
               }}
               role="radiogroup"
-              aria-label="Disposition clavier"
+              aria-label={t.keyboardLayoutAria}
             >
               {(['azerty', 'qwerty'] as KeyboardLayout[]).map((layout) => {
                 const active = settings.keyboardLayout === layout;
@@ -483,13 +482,13 @@ export function CustomChartView({
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>
-                  Piste audio
+                  {t.audioTrackLabel}
                 </div>
                 <div
                   className="text-xs font-mono-tabular truncate mt-0.5"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  {audioName ?? selectedMap?.audioLabel ?? 'Aucune piste externe'}
+                  {audioName ?? selectedMap?.audioLabel ?? t.noExternalTrack}
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -499,7 +498,7 @@ export function CustomChartView({
                   className="glass-chip-btn px-3 h-8 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Music className="w-3.5 h-3.5" />
-                  {audioName ? 'Changer' : 'Charger'}
+                  {audioName ? t.changeAudio : t.loadAudio}
                 </button>
                 {audioName && (
                   <button
@@ -507,7 +506,7 @@ export function CustomChartView({
                     onClick={onClearAudio}
                     className="glass-chip-btn w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
                     style={{ color: 'var(--danger)' }}
-                    aria-label="Retirer la piste audio"
+                    aria-label={t.removeAudioAria}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -525,7 +524,7 @@ export function CustomChartView({
               className="font-mono-tabular text-xs"
               style={{ color: 'var(--text-secondary)' }}
             >
-              {allMaps.length} {allMaps.length > 1 ? 'cartes' : 'carte'} dans la bibliothèque
+              {t.libraryCount(allMaps.length)}
             </span>
 
             <button
@@ -535,7 +534,7 @@ export function CustomChartView({
               style={{ borderColor: 'var(--accent-border)', color: 'var(--accent)' }}
             >
               <FileJson className="w-3.5 h-3.5" />
-              Importer un JSON
+              {t.importJson}
             </button>
           </div>
 
@@ -550,7 +549,7 @@ export function CustomChartView({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Rechercher une carte…"
+                placeholder={t.searchMapPlaceholder}
                 className="w-full h-9 pl-9 pr-3 rounded-xl border text-xs focus:outline-none"
                 style={{
                   background: 'var(--glass-bg)',
@@ -567,14 +566,14 @@ export function CustomChartView({
                 borderColor: 'var(--glass-border)',
               }}
               role="radiogroup"
-              aria-label="Trier les cartes"
+              aria-label={t.sortMapsAria}
             >
               {(
                 [
-                  { id: 'stars', label: 'Étoiles' },
-                  { id: 'title', label: 'Titre' },
-                  { id: 'notes', label: 'Notes' },
-                  { id: 'duration', label: 'Durée' },
+                  { id: 'stars', label: t.sortStars },
+                  { id: 'title', label: t.sortTitle },
+                  { id: 'notes', label: t.sortNotes },
+                  { id: 'duration', label: t.sortDuration },
                 ] as Array<{ id: SortKey; label: string }>
               ).map(({ id, label }) => {
                 const active = sortBy === id;
@@ -610,8 +609,8 @@ export function CustomChartView({
               >
                 <p>
                   {!query.trim()
-                    ? 'Aucune carte disponible pour le moment. Importez un fichier JSON ou créez une carte dans l’éditeur.'
-                    : `Aucune carte ne correspond à « ${query} ».`}
+                    ? t.emptyLibrary
+                    : t.noSearchResults(query)}
                 </p>
                 {!query.trim() && (
                   <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -622,7 +621,7 @@ export function CustomChartView({
                       style={{ background: 'var(--accent-solid)' }}
                     >
                       <FileJson className="w-3.5 h-3.5" />
-                      Importer un JSON
+                      {t.importJson}
                     </button>
                     <button
                       type="button"
@@ -630,7 +629,7 @@ export function CustomChartView({
                       className="glass-chip-btn px-4 h-10 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <FilePlus2 className="w-3.5 h-3.5" />
-                      Nouveau projet
+                      {t.newProject}
                     </button>
                   </div>
                 )}
@@ -641,7 +640,7 @@ export function CustomChartView({
                 const rec = bestScores[`chart:${entry.chart.title.toLowerCase().trim()}`];
                 const sourceLabel =
                   entry.chart.artist ||
-                  (entry.source === 'saved' ? 'Enregistrée' : 'Importée');
+                  (entry.source === 'saved' ? t.sourceSavedShort : t.sourceImportedShort);
 
                 return (
                   <div
@@ -690,7 +689,7 @@ export function CustomChartView({
                         style={{ color: 'var(--text-secondary)' }}
                       >
                         {sourceLabel} · {formatTimeShort(entry.duration)} · {entry.chart.notes.length}{' '}
-                        notes
+                        {t.notesWord(entry.chart.notes.length)}
                         {entry.audioUrl ? ' · audio' : ''}
                       </div>
 
@@ -714,11 +713,11 @@ export function CustomChartView({
                           void handleExportEntry(entry);
                         }}
                         className="glass-chip-btn w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer disabled:opacity-45"
-                        aria-label={`Exporter ${entry.chart.title}`}
+                        aria-label={t.exportMapAria(entry.chart.title)}
                         title={
                           entry.audioUrl
-                            ? 'Exporter la carte avec sa musique'
-                            : 'Exporter la carte'
+                            ? t.exportWithAudioTitle
+                            : t.exportOnlyTitle
                         }
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -731,8 +730,8 @@ export function CustomChartView({
                           onEditMap(entry.chart, entry.audioUrl, entry.audioLabel);
                         }}
                         className="glass-chip-btn w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
-                        aria-label={`Ouvrir ${entry.chart.title} dans l’éditeur`}
-                        title="Éditer"
+                        aria-label={t.editMapAria(entry.chart.title)}
+                        title={t.editTitle}
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -746,8 +745,8 @@ export function CustomChartView({
                           }}
                           className="glass-chip-btn w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
                           style={{ color: 'var(--danger)' }}
-                          aria-label={`Supprimer ${entry.chart.title}`}
-                          title="Supprimer"
+                          aria-label={t.deleteMapAria(entry.chart.title)}
+                          title={t.delete}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -785,7 +784,7 @@ export function CustomChartView({
               }}
             >
               <Shuffle className="w-3.5 h-3.5" />
-              Aléatoire
+              {t.random}
             </button>
 
             <button
@@ -799,7 +798,7 @@ export function CustomChartView({
               }}
             >
               <FileJson className="w-3.5 h-3.5" />
-              Importer
+              {t.import}
             </button>
 
             <button
@@ -813,7 +812,7 @@ export function CustomChartView({
               }}
             >
               <FilePlus2 className="w-3.5 h-3.5" />
-              Nouveau projet
+              {t.newProject}
             </button>
           </div>
 
@@ -826,11 +825,11 @@ export function CustomChartView({
             style={{
               background: 'linear-gradient(145deg, #4ADE80 0%, #16A34A 65%, #15803D 100%)',
             }}
-            aria-label={selectedMap ? `Jouer ${selectedMap.chart.title}` : 'Jouer'}
+            aria-label={selectedMap ? t.playMapAria(selectedMap.chart.title) : t.play}
           >
             <Play className="w-6 h-6 fill-current ml-0.5" />
             <span className="font-display text-[11px] font-extrabold uppercase tracking-wider">
-              Jouer
+              {t.play}
             </span>
           </button>
         </div>

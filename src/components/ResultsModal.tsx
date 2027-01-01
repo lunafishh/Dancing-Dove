@@ -1,8 +1,10 @@
 import { ArrowLeft, Home, RotateCcw } from 'lucide-react';
-import type { SessionResults } from '../types/game';
+import { LOCALE_BY_LANG, tFor } from '../lib/i18n';
+import type { Language, SessionResults } from '../types/game';
 
 interface ResultsModalProps {
   results: SessionResults | null;
+  language: Language;
   onReplay: () => void;
   onReturnToEditor: () => void;
   onReturnMenu: () => void;
@@ -10,11 +12,14 @@ interface ResultsModalProps {
 
 export function ResultsModal({
   results,
+  language,
   onReplay,
   onReturnToEditor,
   onReturnMenu,
 }: ResultsModalProps) {
   if (!results) return null;
+  const t = tFor(language);
+  const locale = LOCALE_BY_LANG[language];
 
   const gradeColor =
     results.grade === 'S'
@@ -43,21 +48,21 @@ export function ResultsModal({
               className="font-display text-xl font-semibold tracking-tight"
               style={{ color: 'var(--text-primary)' }}
             >
-              Session terminée
+              {t.resultsHeading}
             </h2>
             <p
               className="mt-1 text-sm truncate"
               style={{ color: 'var(--text-secondary)' }}
             >
               {results.label}
-              {results.isNewRecord ? ' · Nouveau record' : ''}
+              {results.isNewRecord ? t.newRecordSuffix : ''}
             </p>
           </div>
 
           <div
             className="font-display text-5xl font-bold leading-none shrink-0"
             style={{ color: gradeColor }}
-            aria-label={`Note ${results.grade}`}
+            aria-label={t.gradeAria(results.grade)}
           >
             {results.grade}
           </div>
@@ -69,19 +74,19 @@ export function ResultsModal({
         >
           <div>
             <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Score
+              {t.score}
             </div>
             <div
               className="mt-1 font-mono-tabular text-xl font-semibold"
               style={{ color: 'var(--text-primary)' }}
             >
-              {results.score.toLocaleString('fr-FR')}
+              {results.score.toLocaleString(locale)}
             </div>
           </div>
 
           <div>
             <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Précision
+              {t.accuracy}
             </div>
             <div
               className="mt-1 font-mono-tabular text-xl font-semibold"
@@ -93,7 +98,7 @@ export function ResultsModal({
 
           <div>
             <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Combo max
+              {t.maxCombo}
             </div>
             <div
               className="mt-1 font-mono-tabular text-xl font-semibold"
@@ -107,7 +112,7 @@ export function ResultsModal({
         <div className="mt-4 flex items-center justify-between text-sm">
           <div className="flex flex-col">
             <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Parfait
+              {t.judgePerfect}
             </span>
             <span
               className="font-mono-tabular text-base font-semibold"
@@ -119,7 +124,7 @@ export function ResultsModal({
 
           <div className="flex flex-col text-center">
             <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Bien
+              {t.judgeGood}
             </span>
             <span
               className="font-mono-tabular text-base font-semibold"
@@ -131,7 +136,7 @@ export function ResultsModal({
 
           <div className="flex flex-col text-right">
             <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Raté
+              {t.judgeMiss}
             </span>
             <span
               className="font-mono-tabular text-base font-semibold"
@@ -150,7 +155,7 @@ export function ResultsModal({
             style={{ background: 'var(--accent-solid)' }}
           >
             <RotateCcw className="w-4 h-4" />
-            Rejouer
+            {t.replay}
           </button>
 
           {results.origin === 'editor' && (
@@ -160,7 +165,7 @@ export function ResultsModal({
               className="glass-chip-btn flex-1 px-4 py-2.5 rounded-xl text-sm font-medium flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="w-4 h-4" />
-              Retour à l’éditeur
+              {t.backToEditor}
             </button>
           )}
 
@@ -170,7 +175,7 @@ export function ResultsModal({
             className="glass-chip-btn px-4 py-2.5 rounded-xl text-sm font-medium flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
             <Home className="w-4 h-4" />
-            Menu
+            {t.menu}
           </button>
         </div>
       </div>

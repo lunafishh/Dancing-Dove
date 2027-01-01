@@ -8,8 +8,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { LANGUAGE_OPTIONS, tFor } from '../lib/i18n';
 import type {
   KeyboardLayout,
+  Language,
   SettingsState,
   SettingsTab,
   ThemeMode,
@@ -30,12 +32,6 @@ interface SettingsModalProps {
   onResetAllData: () => void;
   bestScoreCount: number;
 }
-
-const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
-  { id: 'general', label: 'Général' },
-  { id: 'data', label: 'Données' },
-  { id: 'guide', label: 'Guide' },
-];
 
 function Switch({
   checked,
@@ -79,6 +75,13 @@ export function SettingsModal({
   const [showIOSHint, setShowIOSHint] = useState(false);
   const wallpaperInputRef = useRef<HTMLInputElement>(null);
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const t = tFor(settings.language);
+
+  const settingsTabs: Array<{ id: SettingsTab; label: string }> = [
+    { id: 'general', label: t.settingsTabGeneral },
+    { id: 'data', label: t.settingsTabData },
+    { id: 'guide', label: t.settingsTabGuide },
+  ];
 
   useEffect(() => {
     if (!open) return;
@@ -95,9 +98,9 @@ export function SettingsModal({
   if (!open) return null;
 
   const formatFileSize = (bytes: number): string => {
-    if (bytes < 1024) return `${bytes} o`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+    if (bytes < 1024) return `${bytes} ${t.fileSizeUnits.b}`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} ${t.fileSizeUnits.kb}`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} ${t.fileSizeUnits.mb}`;
   };
 
   return (
@@ -128,21 +131,21 @@ export function SettingsModal({
               className="font-display text-lg font-semibold tracking-tight"
               style={{ color: 'var(--text-primary)' }}
             >
-              Paramètres
+              {t.settings}
             </h2>
             <button
               type="button"
               onClick={onClose}
               className="glass-chip-btn w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer"
-              aria-label="Fermer les paramètres"
-              title="Fermer (Échap)"
+              aria-label={t.closeSettingsAria}
+              title={t.closeEscTitle}
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <nav className="flex items-center gap-6" aria-label="Sections des paramètres">
-            {SETTINGS_TABS.map((item) => {
+          <nav className="flex items-center gap-6" aria-label={t.settingsSectionsAria}>
+            {settingsTabs.map((item) => {
               const active = tab === item.id;
               return (
                 <button
@@ -174,35 +177,79 @@ export function SettingsModal({
           <div className="flex-1 space-y-8">
             {tab === 'general' && (
               <>
-                {/* Apparence & Fond d'écran */}
+                {/* Appearance & Wallpaper */}
                 <section className="space-y-4">
                   <h3
                     className="font-display text-sm font-semibold"
                     style={{ color: 'var(--text-primary)' }}
                   >
-                    Apparence
+                    {t.appearanceSection}
                   </h3>
 
                   <div
                     className="divide-y border-y"
                     style={{ borderColor: 'var(--glass-border)' }}
                   >
+                    {/* Language switcher */}
+                    <div
+                      className="py-4 flex flex-wrap items-center justify-between gap-4"
+                      style={{ borderColor: 'var(--glass-border)' }}
+                    >
+                      <div>
+                        <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                          {t.languageLabel}
+                        </div>
+                        <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                          {t.languageDesc}
+                        </div>
+                      </div>
+                      <div
+                        className="p-1 rounded-xl border inline-flex items-center gap-1"
+                        style={{
+                          background: 'var(--glass-bg-subtle)',
+                          borderColor: 'var(--glass-border)',
+                        }}
+                        role="radiogroup"
+                        aria-label={t.languageLabel}
+                      >
+                        {LANGUAGE_OPTIONS.map((opt) => {
+                          const active = settings.language === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              onClick={() => onUpdateSettings({ language: opt.id as Language })}
+                              className="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors"
+                              style={{
+                                background: active ? 'var(--accent-solid)' : 'transparent',
+                                color: active ? '#FFFFFF' : 'var(--text-secondary)',
+                              }}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     <div
                       className="py-4 flex items-center justify-between gap-4"
                       style={{ borderColor: 'var(--glass-border)' }}
                     >
                       <div>
                         <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                          Thème sombre
+                          {t.darkThemeLabel}
                         </div>
                         <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                          Basculer entre les palettes sombre (#0B0F17) et claire (#F3F6FA).
+                          {t.darkThemeDesc}
                         </div>
                       </div>
                       <Switch
                         checked={theme === 'dark'}
                         onChange={() => onToggleTheme()}
-                        label="Activer le thème sombre"
+                        label={t.darkThemeAria}
                       />
                     </div>
 
@@ -213,12 +260,12 @@ export function SettingsModal({
                       <div className="flex items-center justify-between gap-4">
                         <div className="min-w-0">
                           <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                            Fond d’écran personnalisé
+                            {t.wallpaperLabel}
                           </div>
                           <div className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
                             {wallpaper
                               ? `${wallpaper.name} · ${formatFileSize(wallpaper.size)}`
-                              : 'Image ou GIF stocké localement dans IndexedDB.'}
+                              : t.wallpaperEmptyDesc}
                           </div>
                         </div>
 
@@ -244,7 +291,7 @@ export function SettingsModal({
                             ) : (
                               <Upload className="w-3.5 h-3.5" />
                             )}
-                            {wallpaper ? 'Changer' : 'Importer'}
+                            {wallpaper ? t.wallpaperChange : t.wallpaperImport}
                           </button>
 
                           {wallpaper && (
@@ -253,8 +300,8 @@ export function SettingsModal({
                               onClick={onDeleteWallpaper}
                               className="glass-chip-btn w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer"
                               style={{ color: 'var(--danger)' }}
-                              aria-label="Supprimer le fond d’écran"
-                              title="Supprimer le fond d’écran"
+                              aria-label={t.wallpaperDeleteAria}
+                              title={t.wallpaperDeleteAria}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -266,7 +313,7 @@ export function SettingsModal({
                         <div className="grid sm:grid-cols-2 gap-4 pt-1">
                           <label className="block space-y-2">
                             <div className="flex items-center justify-between text-xs">
-                              <span style={{ color: 'var(--text-secondary)' }}>Opacité</span>
+                              <span style={{ color: 'var(--text-secondary)' }}>{t.opacityLabel}</span>
                               <span
                                 className="font-mono-tabular"
                                 style={{ color: 'var(--text-primary)' }}
@@ -289,7 +336,7 @@ export function SettingsModal({
 
                           <label className="block space-y-2">
                             <div className="flex items-center justify-between text-xs">
-                              <span style={{ color: 'var(--text-secondary)' }}>Flou</span>
+                              <span style={{ color: 'var(--text-secondary)' }}>{t.blurLabel}</span>
                               <span
                                 className="font-mono-tabular"
                                 style={{ color: 'var(--text-primary)' }}
@@ -321,7 +368,7 @@ export function SettingsModal({
                     className="font-display text-sm font-semibold"
                     style={{ color: 'var(--text-primary)' }}
                   >
-                    Audio et jeu
+                    {t.audioGameSection}
                   </h3>
 
                   <div
@@ -334,10 +381,10 @@ export function SettingsModal({
                     >
                       <div>
                         <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                          Disposition clavier
+                          {t.keyboardLayoutLabel}
                         </div>
                         <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                          Agencement affiché dans la vue Clavier (AZERTY ou QWERTY).
+                          {t.keyboardLayoutDesc}
                         </div>
                       </div>
                       <div
@@ -347,7 +394,7 @@ export function SettingsModal({
                           borderColor: 'var(--glass-border)',
                         }}
                         role="radiogroup"
-                        aria-label="Disposition clavier"
+                        aria-label={t.keyboardLayoutLabel}
                       >
                         {(['azerty', 'qwerty'] as KeyboardLayout[]).map((layout) => {
                           const active = settings.keyboardLayout === layout;
@@ -377,16 +424,16 @@ export function SettingsModal({
                     >
                       <div>
                         <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                          Effets sonores
+                          {t.sfxLabel}
                         </div>
                         <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                          Clics de frappe et signal d’erreur synthétisés via Web Audio.
+                          {t.sfxDesc}
                         </div>
                       </div>
                       <Switch
                         checked={settings.sfxEnabled}
                         onChange={(v) => onUpdateSettings({ sfxEnabled: v })}
-                        label="Activer les effets sonores"
+                        label={t.sfxAria}
                       />
                     </div>
 
@@ -395,7 +442,7 @@ export function SettingsModal({
                       style={{ borderColor: 'var(--glass-border)' }}
                     >
                       <div className="flex items-center justify-between text-sm">
-                        <span style={{ color: 'var(--text-primary)' }}>Volume des effets</span>
+                        <span style={{ color: 'var(--text-primary)' }}>{t.sfxVolumeLabel}</span>
                         <span
                           className="font-mono-tabular text-xs"
                           style={{ color: 'var(--text-secondary)' }}
@@ -423,23 +470,23 @@ export function SettingsModal({
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                            Métronome
+                            {t.metronomeLabel}
                           </div>
                           <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                            Impulsion rythmique régulière pendant les parties sans audio.
+                            {t.metronomeDesc}
                           </div>
                         </div>
                         <Switch
                           checked={settings.metronomeEnabled}
                           onChange={(v) => onUpdateSettings({ metronomeEnabled: v })}
-                          label="Activer le métronome"
+                          label={t.metronomeAria}
                         />
                       </div>
 
                       {settings.metronomeEnabled && (
                         <div className="space-y-2 pt-1">
                           <div className="flex items-center justify-between text-xs">
-                            <span style={{ color: 'var(--text-secondary)' }}>Tempo</span>
+                            <span style={{ color: 'var(--text-secondary)' }}>{t.tempoLabel}</span>
                             <span
                               className="font-mono-tabular"
                               style={{ color: 'var(--text-primary)' }}
@@ -468,16 +515,16 @@ export function SettingsModal({
                     >
                       <div>
                         <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                          Guide de lumière
+                          {t.lightGuideLabel}
                         </div>
                         <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                          Une lueur fluide relie chaque lettre à la suivante pour guider le regard.
+                          {t.lightGuideDesc}
                         </div>
                       </div>
                       <Switch
                         checked={settings.showTimingGuide}
                         onChange={(v) => onUpdateSettings({ showTimingGuide: v })}
-                        label="Afficher le guide de lumière"
+                        label={t.lightGuideAria}
                       />
                     </div>
 
@@ -487,9 +534,9 @@ export function SettingsModal({
                     >
                       <div className="flex items-center justify-between text-sm">
                         <div>
-                          <div style={{ color: 'var(--text-primary)' }}>Compensation audio</div>
+                          <div style={{ color: 'var(--text-primary)' }}>{t.audioOffsetLabel}</div>
                           <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                            Décale l’évaluation des notes pour les casques sans fil.
+                            {t.audioOffsetDesc}
                           </div>
                         </div>
                         <span
@@ -523,7 +570,7 @@ export function SettingsModal({
                     className="font-display text-sm font-semibold"
                     style={{ color: 'var(--text-primary)' }}
                   >
-                    Application
+                    {t.appSection}
                   </h3>
                   <div
                     className="py-4 border-y flex flex-wrap items-center justify-between gap-4"
@@ -531,16 +578,16 @@ export function SettingsModal({
                   >
                     <div>
                       <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                        Installer Dancing Dove
+                        {t.installAppTitle}
                       </div>
                       <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
                         {isInstalled
-                          ? 'Déjà installée en mode autonome sur cet appareil.'
+                          ? t.appInstalledDesc
                           : isInstallable
-                            ? 'Ajoutez le jeu à votre écran d’accueil pour un accès hors ligne.'
+                            ? t.appInstallableDesc
                             : isIOS
-                              ? 'Disponible via le menu Partager de Safari.'
-                              : 'Installation disponible sur les navigateurs compatibles PWA.'}
+                              ? t.appIosDesc
+                              : t.appFallbackDesc}
                       </div>
                     </div>
 
@@ -552,7 +599,7 @@ export function SettingsModal({
                         style={{ background: 'var(--accent-solid)' }}
                       >
                         <Download className="w-3.5 h-3.5" />
-                        Installer
+                        {t.installBtn}
                       </button>
                     )}
 
@@ -563,7 +610,7 @@ export function SettingsModal({
                         className="glass-chip-btn px-4 py-2 rounded-xl text-xs font-medium flex items-center gap-2 cursor-pointer whitespace-nowrap"
                       >
                         <Share className="w-3.5 h-3.5" />
-                        Installer sur iOS
+                        {t.installIosBtn}
                       </button>
                     )}
                   </div>
@@ -573,9 +620,13 @@ export function SettingsModal({
                       className="text-xs leading-relaxed"
                       style={{ color: 'var(--text-secondary)' }}
                     >
-                      1. Touchez le bouton <strong>Partager</strong> dans la barre Safari.
+                      {t.iosHintStep1Pre}
+                      <strong>{t.iosHintStep1Bold}</strong>
+                      {t.iosHintStep1Post}
                       <br />
-                      2. Faites défiler puis sélectionnez <strong>Sur l’écran d’accueil</strong>.
+                      {t.iosHintStep2Pre}
+                      <strong>{t.iosHintStep2Bold}</strong>
+                      {t.iosHintStep2Post}
                     </p>
                   )}
                 </section>
@@ -588,7 +639,7 @@ export function SettingsModal({
                   className="font-display text-sm font-semibold"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  Stockage local
+                  {t.localStorageSection}
                 </h3>
 
                 <div
@@ -601,11 +652,11 @@ export function SettingsModal({
                   >
                     <div>
                       <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                        Meilleurs scores
+                        {t.bestScoresLabel}
                       </div>
                       <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
                         <span className="font-mono-tabular">{bestScoreCount}</span>{' '}
-                        {bestScoreCount > 1 ? 'records enregistrés' : 'record enregistré'} localement.
+                        {t.bestScoresCount(bestScoreCount)}
                       </div>
                     </div>
                     <button
@@ -615,7 +666,7 @@ export function SettingsModal({
                       className="glass-chip-btn px-3.5 py-2 rounded-xl text-xs font-medium cursor-pointer disabled:opacity-45 whitespace-nowrap"
                       style={{ color: 'var(--danger)' }}
                     >
-                      Réinitialiser
+                      {t.reset}
                     </button>
                   </div>
 
@@ -625,12 +676,12 @@ export function SettingsModal({
                   >
                     <div>
                       <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                        Fond d’écran
+                        {t.wallpaperDataLabel}
                       </div>
                       <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
                         {wallpaper
                           ? `${wallpaper.name} · ${formatFileSize(wallpaper.size)}`
-                          : 'Aucune image enregistrée.'}
+                          : t.noSavedImage}
                       </div>
                     </div>
                     <button
@@ -640,7 +691,7 @@ export function SettingsModal({
                       className="glass-chip-btn px-3.5 py-2 rounded-xl text-xs font-medium cursor-pointer disabled:opacity-45 whitespace-nowrap"
                       style={{ color: 'var(--danger)' }}
                     >
-                      Supprimer
+                      {t.delete}
                     </button>
                   </div>
 
@@ -650,10 +701,10 @@ export function SettingsModal({
                   >
                     <div>
                       <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                        Réinitialiser toutes les données
+                        {t.resetAllDataLabel}
                       </div>
                       <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                        Efface les réglages, les records, le brouillon d’éditeur et le fond d’écran.
+                        {t.resetAllDataDesc}
                       </div>
                     </div>
                     <button
@@ -662,7 +713,7 @@ export function SettingsModal({
                       className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
                       style={{ background: 'var(--danger)' }}
                     >
-                      Tout effacer
+                      {t.clearAll}
                     </button>
                   </div>
                 </div>
@@ -676,11 +727,10 @@ export function SettingsModal({
                     className="font-display text-sm font-semibold"
                     style={{ color: 'var(--text-primary)' }}
                   >
-                    Fenêtres de précision
+                    {t.timingWindowsHeading}
                   </h3>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    Frappez la touche affichée (ou touchez-la directement sur mobile) lorsque
-                    l’anneau extérieur rejoint exactement le bord du cercle.
+                    {t.timingWindowsDesc}
                   </p>
                   <div
                     className="divide-y border-y text-sm"
@@ -691,10 +741,10 @@ export function SettingsModal({
                       style={{ borderColor: 'var(--glass-border)' }}
                     >
                       <span className="font-medium" style={{ color: 'var(--accent)' }}>
-                        Parfait
+                        {t.judgePerfect}
                       </span>
                       <span className="font-mono-tabular text-xs" style={{ color: 'var(--text-secondary)' }}>
-                        ≤ ±80 ms · 300 pts × multiplicateur
+                        {t.perfectRule}
                       </span>
                     </div>
                     <div
@@ -702,10 +752,10 @@ export function SettingsModal({
                       style={{ borderColor: 'var(--glass-border)' }}
                     >
                       <span className="font-medium" style={{ color: 'var(--highlight)' }}>
-                        Bien
+                        {t.judgeGood}
                       </span>
                       <span className="font-mono-tabular text-xs" style={{ color: 'var(--text-secondary)' }}>
-                        ≤ ±180 ms · 100 pts × multiplicateur
+                        {t.goodRule}
                       </span>
                     </div>
                     <div
@@ -713,10 +763,10 @@ export function SettingsModal({
                       style={{ borderColor: 'var(--glass-border)' }}
                     >
                       <span className="font-medium" style={{ color: 'var(--danger)' }}>
-                        Raté
+                        {t.judgeMiss}
                       </span>
                       <span className="font-mono-tabular text-xs" style={{ color: 'var(--text-secondary)' }}>
-                        &gt; ±180 ms, note expirée ou mauvaise touche
+                        {t.missRule}
                       </span>
                     </div>
                     <div
@@ -727,7 +777,7 @@ export function SettingsModal({
                         HOLD
                       </span>
                       <span className="font-mono-tabular text-xs text-right" style={{ color: 'var(--text-secondary)' }}>
-                        Maintenez la touche jusqu’à la fin de l’anneau
+                        {t.holdRule}
                       </span>
                     </div>
                   </div>
@@ -738,20 +788,13 @@ export function SettingsModal({
                     className="font-display text-sm font-semibold"
                     style={{ color: 'var(--text-primary)' }}
                   >
-                    Raccourcis clavier
+                    {t.shortcutsHeading}
                   </h3>
                   <div
                     className="divide-y border-y text-sm"
                     style={{ borderColor: 'var(--glass-border)' }}
                   >
-                    {[
-                      ['A–Z', 'Frapper une note en jeu ou placer une note dans l’éditeur'],
-                      ['Échap', 'Mettre en pause ou fermer une fenêtre'],
-                      ['Ctrl/Cmd + ,', 'Ouvrir ou fermer les paramètres'],
-                      ['Espace', 'Lecture / Pause dans l’éditeur de carte'],
-                      ['Entrée (maintenir)', 'Enregistrer une note HOLD (durée mesurée) dans l’éditeur'],
-                      ['Retour arrière', 'Supprimer la note sélectionnée dans l’éditeur'],
-                    ].map(([shortcut, desc]) => (
+                    {t.shortcuts.map(([shortcut, desc]) => (
                       <div
                         key={shortcut}
                         className="py-3 flex items-center justify-between gap-4"
@@ -776,7 +819,7 @@ export function SettingsModal({
                     className="font-display text-sm font-semibold"
                     style={{ color: 'var(--text-primary)' }}
                   >
-                    Format JSON des cartes
+                    {t.jsonFormatHeading}
                   </h3>
                   <pre
                     className="font-mono-tabular text-xs p-4 rounded-2xl border overflow-x-auto leading-relaxed"

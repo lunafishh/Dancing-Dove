@@ -80,6 +80,8 @@ export interface BestScoreRecord {
 
 export type KeyboardLayout = 'azerty' | 'qwerty';
 
+export type Language = 'fr' | 'en' | 'nl';
+
 export interface EmbeddedAudio {
   name: string;
   type: string;
@@ -104,6 +106,7 @@ export interface SettingsState {
   wallpaperBlur: number; // 0..28 px
   audioOffsetMs: number; // -200..200 ms
   keyboardLayout: KeyboardLayout;
+  language: Language;
 }
 
 export interface WallpaperInfo {

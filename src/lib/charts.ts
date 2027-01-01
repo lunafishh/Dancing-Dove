@@ -5,7 +5,9 @@ import type {
   DifficultyPreset,
   EmbeddedAudio,
   Grade,
+  Language,
 } from '../types/game';
+import { tFor } from './i18n';
 
 export const PERFECT_WINDOW = 0.08; // ±80ms
 export const GOOD_WINDOW = 0.18; // ±180ms
@@ -70,8 +72,9 @@ export function calculateGrade(accuracy: number): Grade {
   return 'D';
 }
 
-export function generateQuickChart(difficulty: Difficulty): ChartData {
+export function generateQuickChart(difficulty: Difficulty, lang: Language = 'fr'): ChartData {
   const preset = DIFFICULTY_PRESETS[difficulty];
+  const tr = tFor(lang);
   const notes: ChartNote[] = [];
   const startDelay = 1.6;
   const endPadding = 1.0;
@@ -178,15 +181,15 @@ export function generateQuickChart(difficulty: Difficulty): ChartData {
   }
 
   return {
-    title: `Partie rapide · ${preset.label}`,
+    title: tr.defaultQuickChartTitle(tr.difficulties[difficulty].label),
     approachTime: preset.approachTime,
     notes,
   };
 }
 
-export function createEmptyEditorChart(): ChartData {
+export function createEmptyEditorChart(lang: Language = 'fr'): ChartData {
   return {
-    title: 'Nouvelle carte',
+    title: tFor(lang).defaultNewChartTitle,
     difficulty: 3,
     approachTime: 1.2,
     notes: [],
@@ -203,16 +206,20 @@ export interface ParsedChartError {
   error: string;
 }
 
-export function parseAndValidateChart(rawJson: string): ParsedChartResult | ParsedChartError {
+export function parseAndValidateChart(
+  rawJson: string,
+  lang: Language = 'fr'
+): ParsedChartResult | ParsedChartError {
+  const t = tFor(lang);
   let data: unknown;
   try {
     data = JSON.parse(rawJson);
   } catch {
-    return { ok: false, error: 'Le fichier JSON est invalide ou mal formaté.' };
+    return { ok: false, error: t.chartErrInvalidJson };
   }
 
   let notesArray: unknown[] | null = null;
-  let title = 'Carte importée';
+  let title = t.defaultImportedChartTitle;
   let artist: string | undefined;
   let bpm: number | undefined;
   let difficulty: number | undefined;
@@ -276,7 +283,7 @@ export function parseAndValidateChart(rawJson: string): ParsedChartResult | Pars
   if (!notesArray) {
     return {
       ok: false,
-      error: 'Format non reconnu : un tableau de notes { time, x, y, key } est attendu.',
+      error: t.chartErrUnrecognizedFormat,
     };
   }
 
@@ -313,7 +320,7 @@ export function parseAndValidateChart(rawJson: string): ParsedChartResult | Pars
   if (parsedNotes.length === 0) {
     return {
       ok: false,
-      error: 'Aucune note valide trouvée (time ≥ 0, x et y entre 0 et 1, touche A–Z).',
+      error: t.chartErrNoValidNotes,
     };
   }
 

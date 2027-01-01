@@ -1,13 +1,16 @@
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
-import type { ToastItem } from '../types/game';
+import { tFor } from '../lib/i18n';
+import type { Language, ToastItem } from '../types/game';
 
 interface ToastContainerProps {
   toasts: ToastItem[];
+  language: Language;
   onDismiss: (id: string) => void;
 }
 
-export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
+export function ToastContainer({ toasts, language, onDismiss }: ToastContainerProps) {
   if (toasts.length === 0) return null;
+  const t = tFor(language);
 
   return (
     <div
@@ -44,7 +47,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
               type="button"
               onClick={() => onDismiss(toast.id)}
               className="p-1 rounded-lg opacity-65 hover:opacity-100 cursor-pointer transition-opacity shrink-0"
-              aria-label="Fermer la notification"
+              aria-label={t.dismissToastAria}
             >
               <X className="w-3.5 h-3.5" />
             </button>

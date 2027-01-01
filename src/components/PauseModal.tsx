@@ -1,9 +1,11 @@
 import { Play, RotateCcw, ArrowLeft } from 'lucide-react';
-import type { SessionOrigin } from '../types/game';
+import { tFor } from '../lib/i18n';
+import type { Language, SessionOrigin } from '../types/game';
 
 interface PauseModalProps {
   open: boolean;
   origin: SessionOrigin;
+  language: Language;
   onResume: () => void;
   onRestart: () => void;
   onExit: () => void;
@@ -12,11 +14,13 @@ interface PauseModalProps {
 export function PauseModal({
   open,
   origin,
+  language,
   onResume,
   onRestart,
   onExit,
 }: PauseModalProps) {
   if (!open) return null;
+  const t = tFor(language);
 
   return (
     <div
@@ -37,10 +41,10 @@ export function PauseModal({
             className="font-display text-xl font-semibold tracking-tight"
             style={{ color: 'var(--text-primary)' }}
           >
-            Session en pause
+            {t.pauseHeading}
           </h2>
           <p className="mt-1.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Appuyez sur Échap pour reprendre immédiatement.
+            {t.pauseSubtitle}
           </p>
         </div>
 
@@ -52,7 +56,7 @@ export function PauseModal({
             style={{ background: 'var(--accent-solid)' }}
           >
             <Play className="w-4 h-4 fill-current" />
-            Reprendre
+            {t.resume}
           </button>
 
           <button
@@ -61,7 +65,7 @@ export function PauseModal({
             className="glass-chip-btn w-full px-4 py-2.5 rounded-xl text-sm font-medium flex items-center justify-center gap-2 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
-            Recommencer
+            {t.restart}
           </button>
 
           <button
@@ -71,7 +75,7 @@ export function PauseModal({
             style={{ color: 'var(--text-secondary)' }}
           >
             <ArrowLeft className="w-4 h-4" />
-            {origin === 'editor' ? 'Retour à l’éditeur' : 'Quitter la session'}
+            {origin === 'editor' ? t.backToEditor : t.quitSession}
           </button>
         </div>
       </div>
