@@ -679,8 +679,8 @@ export function SettingsModal({
                     Fenêtres de précision
                   </h3>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    Frappez la touche affichée lorsque l’anneau extérieur rejoint exactement le bord
-                    du cercle. Les sessions se jouent uniquement au clavier.
+                    Frappez la touche affichée (ou touchez-la directement sur mobile) lorsque
+                    l’anneau extérieur rejoint exactement le bord du cercle.
                   </p>
                   <div
                     className="divide-y border-y text-sm"

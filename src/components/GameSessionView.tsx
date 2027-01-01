@@ -120,20 +120,24 @@ function computeKeyboardLayout(
     ...rows.map((row, idx) => (offsets[idx] ?? 0) + row.length)
   );
 
-  // Generous proportional gaps so every letter circle breathes cleanly
-  const gapXRatio = 0.36;
-  const gapYRatio = 0.46;
+  // Generous proportional gaps on desktop; tighter gaps on narrow phones for bigger touch targets
+  const isCompactWidth = width < 640;
+  const gapXRatio = isCompactWidth ? 0.16 : 0.36;
+  const gapYRatio = isCompactWidth ? 0.34 : 0.46;
   const horizontalUnits = maxRowCols + (maxRowCols - 1) * gapXRatio;
   const verticalUnits = rows.length + (rows.length - 1) * gapYRatio;
 
-  const maxW = Math.min(width - 44, 1120);
+  const sidePad = isCompactWidth ? 14 : 44;
+  const maxW = Math.min(width - sidePad, 1120);
   const maxH = Math.min(height * 0.56, 360);
   const keySize = Math.max(24, Math.min(62, Math.min(maxW / horizontalUnits, maxH / verticalUnits)));
   const gapX = keySize * gapXRatio;
   const gapY = keySize * gapYRatio;
 
   const totalH = rows.length * keySize + (rows.length - 1) * gapY;
-  const startY = Math.max(height * 0.32, (height - totalH) * 0.6);
+  // Keep generous vertical room above the keyboard for the Guitar Hero falling highway
+  const minTopRoom = Math.max(120, height * 0.36);
+  const startY = Math.max(minTopRoom, Math.min(height - totalH - 22, (height - totalH) * 0.72));
   const blockW = horizontalUnits * keySize;
   const startX = (width - blockW) / 2;
 
@@ -364,6 +368,7 @@ export function GameSessionView({
   const textsRef = useRef<FloatingText[]>([]);
   const keyFlashRef = useRef<Map<string, { ts: number; tone: 'neutral' | Judgment }>>(new Map());
   const heldKeysRef = useRef<Set<string>>(new Set());
+  const pointerToKeyRef = useRef<Map<number, string>>(new Map());
   const lastResolvedRef = useRef<{ key: string; time: number } | null>(null);
 
   const clockRef = useRef({
@@ -724,6 +729,7 @@ export function GameSessionView({
     lastResolvedRef.current = null;
     keyFlashRef.current.clear();
     heldKeysRef.current.clear();
+    pointerToKeyRef.current.clear();
     statsRef.current = {
       score: 0,
       combo: 0,
@@ -869,7 +875,7 @@ export function GameSessionView({
     }
   }, [paused, readyAudio, startWebAudioAt, stopSourceNode]);
 
-  // Keyboard-only input evaluation (supports both TAP and HOLD notes)
+  // Keyboard + multi-touch input evaluation (supports both TAP and HOLD notes)
   useEffect(() => {
     const getNotePoint = (note: ActiveNote): { x: number; y: number; baseRadius: number } => {
       const canvas = canvasRef.current;
@@ -882,24 +888,9 @@ export function GameSessionView({
       return { x: note.x * width, y: note.y * height, baseRadius };
     };
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return;
-
-      if (e.key === 'Escape') {
-        if (!finishedRef.current && !disableEscapeRef.current) {
-          e.preventDefault();
-          onTogglePause();
-        }
-        return;
-      }
-
+    const triggerKeyPress = (pressed: string) => {
       if (pausedRef.current || finishedRef.current) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-      const pressed = normalizeKeyChar(e.key);
-      if (!pressed) return;
-
-      e.preventDefault();
       audioEngine.unlock();
       heldKeysRef.current.add(pressed);
 
@@ -1038,11 +1029,8 @@ export function GameSessionView({
       }
     };
 
-    const handleKeyUp = (e: KeyboardEvent) => {
-      const released = normalizeKeyChar(e.key);
-      if (!released) return;
+    const triggerKeyRelease = (released: string) => {
       heldKeysRef.current.delete(released);
-
       if (pausedRef.current || finishedRef.current) return;
 
       const rawTime = getRawSongTime();
@@ -1060,8 +1048,89 @@ export function GameSessionView({
       resolveHoldNote(holdingNote, currentTime, remaining <= 0.22, pt.x, pt.y, pt.baseRadius);
     };
 
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+
+      if (e.key === 'Escape') {
+        if (!finishedRef.current && !disableEscapeRef.current) {
+          e.preventDefault();
+          onTogglePause();
+        }
+        return;
+      }
+
+      if (pausedRef.current || finishedRef.current) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const pressed = normalizeKeyChar(e.key);
+      if (!pressed) return;
+
+      e.preventDefault();
+      triggerKeyPress(pressed);
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const released = normalizeKeyChar(e.key);
+      if (!released) return;
+      triggerKeyRelease(released);
+    };
+
+    const findKeyAtClientPoint = (clientX: number, clientY: number): string | null => {
+      const canvas = canvasRef.current;
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const kb = computeKeyboardLayout(rect.width, rect.height, settingsRef.current.keyboardLayout);
+      const maxHitDist = Math.max(kb.keySize * 0.62, kb.keySize / 2 + 12);
+
+      let closestKey: string | null = null;
+      let closestDist = Infinity;
+      for (const kRect of kb.rects) {
+        const dist = Math.hypot(x - kRect.cx, y - kRect.cy);
+        if (dist <= maxHitDist && dist < closestDist) {
+          closestDist = dist;
+          closestKey = kRect.key;
+        }
+      }
+      return closestKey;
+    };
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (pausedRef.current || finishedRef.current) return;
+
+      const hitKey = findKeyAtClientPoint(e.clientX, e.clientY);
+      if (!hitKey) return;
+
+      e.preventDefault();
+      pointerToKeyRef.current.set(e.pointerId, hitKey);
+      const canvas = canvasRef.current;
+      if (canvas) {
+        try {
+          canvas.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore synthetic event capture failures
+        }
+      }
+      triggerKeyPress(hitKey);
+    };
+
+    const handlePointerRelease = (e: PointerEvent) => {
+      const releasedKey = pointerToKeyRef.current.get(e.pointerId);
+      if (!releasedKey) return;
+      pointerToKeyRef.current.delete(e.pointerId);
+
+      // Only release if no other finger is still holding this exact key
+      for (const activeKey of pointerToKeyRef.current.values()) {
+        if (activeKey === releasedKey) return;
+      }
+      triggerKeyRelease(releasedKey);
+    };
+
     const handleBlur = () => {
       heldKeysRef.current.clear();
+      pointerToKeyRef.current.clear();
       if (pausedRef.current || finishedRef.current) return;
       const rawTime = getRawSongTime();
       const currentTime = rawTime - settingsRef.current.audioOffsetMs / 1000;
@@ -1074,13 +1143,24 @@ export function GameSessionView({
       }
     };
 
+    const canvas = canvasRef.current;
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', handleBlur);
+    if (canvas) {
+      canvas.addEventListener('pointerdown', handlePointerDown);
+      canvas.addEventListener('pointerup', handlePointerRelease);
+      canvas.addEventListener('pointercancel', handlePointerRelease);
+    }
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
+      if (canvas) {
+        canvas.removeEventListener('pointerdown', handlePointerDown);
+        canvas.removeEventListener('pointerup', handlePointerRelease);
+        canvas.removeEventListener('pointercancel', handlePointerRelease);
+      }
     };
   }, [chart.approachTime, getRawSongTime, onTogglePause, resolveHoldNote, spawnBurst]);
 
@@ -1251,87 +1331,246 @@ export function GameSessionView({
           }
         }
 
-        // Minimal scrolling cue ribbon above the keyboard with circular osu! cues
-        const cueW = Math.min(width - 48, 720);
-        const cueH = 50;
-        const cueX = (width - cueW) / 2;
-        const cueY = Math.max(24, kb.topY - 92);
-        const strikeX = cueX + 58;
+        // Guitar Hero–style vertical perspective falling highway leading straight to each key
+        const highwayTopY = 10;
+        const strikeY = Math.max(highwayTopY + 72, kb.topY - 14);
+        const trackH = strikeY - highwayTopY;
+        const highwayCx = width / 2;
+
+        const firstRect = kb.rects[0];
+        const minKeyX = firstRect
+          ? Math.min(...kb.rects.map((r) => r.x))
+          : width * 0.1;
+        const maxKeyX = firstRect
+          ? Math.max(...kb.rects.map((r) => r.x + r.w))
+          : width * 0.9;
+        const bottomHalfW = Math.max(120, (maxKeyX - minKeyX) / 2 + 12);
+        const topScale = 0.62;
+        const topHalfW = bottomHalfW * topScale;
+
+        const projectHighway = (targetX: number, uRaw: number) => {
+          // u = 0 at top horizon, u = 1 at strike line right above the keyboard
+          const u = Math.max(-0.08, Math.min(1.08, uRaw));
+          // Slight perspective acceleration so notes gather visual speed near the strike bar
+          const depth = u <= 0 ? u : Math.pow(u, 1.32);
+          const scale = topScale + (1 - topScale) * depth;
+          const x = highwayCx + (targetX - highwayCx) * scale;
+          const y = highwayTopY + depth * trackH;
+          return { x, y, scale, depth };
+        };
 
         ctx.save();
-        drawRoundedRect(ctx, cueX, cueY, cueW, cueH, 25);
-        ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.05)';
-        ctx.fill();
-        ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 23, 42, 0.11)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
 
-        // Strike circle indicator
+        // Trapezoid highway deck fading in smoothly from the top horizon
         ctx.beginPath();
-        ctx.arc(strikeX, cueY + cueH / 2, 16, 0, Math.PI * 2);
-        ctx.strokeStyle = isDark ? 'rgba(74, 222, 128, 0.6)' : 'rgba(21, 128, 61, 0.6)';
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
+        ctx.moveTo(highwayCx - topHalfW, highwayTopY);
+        ctx.lineTo(highwayCx + topHalfW, highwayTopY);
+        ctx.lineTo(highwayCx + bottomHalfW, strikeY);
+        ctx.lineTo(highwayCx - bottomHalfW, strikeY);
+        ctx.closePath();
 
-        // Clip upcoming notes inside cue track
+        const deckGrad = ctx.createLinearGradient(0, highwayTopY, 0, strikeY);
+        if (isDark) {
+          deckGrad.addColorStop(0, 'rgba(9, 12, 18, 0.08)');
+          deckGrad.addColorStop(0.28, 'rgba(13, 18, 26, 0.56)');
+          deckGrad.addColorStop(1, 'rgba(13, 18, 26, 0.84)');
+        } else {
+          deckGrad.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
+          deckGrad.addColorStop(0.3, 'rgba(241, 245, 249, 0.52)');
+          deckGrad.addColorStop(1, 'rgba(255, 255, 255, 0.78)');
+        }
+        ctx.fillStyle = deckGrad;
+        ctx.fill();
+
+        // Clip scrolling grid lines & falling notes inside the trapezoid deck
         ctx.save();
-        drawRoundedRect(ctx, cueX + 2, cueY + 2, cueW - 4, cueH - 4, 23);
         ctx.clip();
 
-        const lookAhead = Math.max(approach * 1.9, 2.4);
+        // Subtle perspective lane dividers matching the top row key columns
+        const topRowKeys = KEYBOARD_ROWS[settingsRef.current.keyboardLayout][0] ?? [];
+        ctx.lineWidth = 1;
+        for (const k of topRowKeys) {
+          const r = kb.byKey.get(k);
+          if (!r) continue;
+          const pTop = projectHighway(r.cx, 0);
+          const pBot = projectHighway(r.cx, 1);
+          const laneGrad = ctx.createLinearGradient(pTop.x, pTop.y, pBot.x, pBot.y);
+          laneGrad.addColorStop(0, isDark ? 'rgba(255, 255, 255, 0.015)' : 'rgba(15, 23, 42, 0.015)');
+          laneGrad.addColorStop(1, isDark ? 'rgba(255, 255, 255, 0.075)' : 'rgba(15, 23, 42, 0.08)');
+          ctx.strokeStyle = laneGrad;
+          ctx.beginPath();
+          ctx.moveTo(pTop.x, pTop.y);
+          ctx.lineTo(pBot.x, pBot.y);
+          ctx.stroke();
+        }
+
+        // Look-ahead time window (shows notes descending cleanly toward the keyboard)
+        const lookAhead = Math.max(approach * 1.45, 1.85);
+
+        // Scrolling horizontal beat bars for Guitar Hero sense of rhythm & speed
+        const highwayBpm = chart.bpm ?? settingsRef.current.metronomeBpm ?? 120;
+        const beatInterval = 60 / Math.max(40, highwayBpm);
+        const firstBeatIdx = Math.floor(evalTime / beatInterval);
+        const lastBeatIdx = Math.ceil((evalTime + lookAhead) / beatInterval);
+        for (let bi = firstBeatIdx; bi <= lastBeatIdx; bi++) {
+          const beatTime = bi * beatInterval;
+          const u = 1 - (beatTime - evalTime) / lookAhead;
+          if (u <= 0.02 || u >= 1.0) continue;
+          const pL = projectHighway(highwayCx - bottomHalfW, u);
+          const pR = projectHighway(highwayCx + bottomHalfW, u);
+          const isMeasure = bi % 4 === 0;
+          ctx.beginPath();
+          ctx.moveTo(pL.x, pL.y);
+          ctx.lineTo(pR.x, pR.y);
+          ctx.lineWidth = isMeasure ? 1.5 : 1;
+          ctx.strokeStyle = isDark
+            ? `rgba(255, 255, 255, ${(isMeasure ? 0.14 : 0.06) * Math.min(1, u * 1.8)})`
+            : `rgba(15, 23, 42, ${(isMeasure ? 0.12 : 0.05) * Math.min(1, u * 1.8)})`;
+          ctx.stroke();
+        }
+
+        // Upcoming notes descending top -> bottom straight into their target key lane
         const upcomingCue = notesRef.current.filter(
           (n) =>
             (n.status === 'holding' || n.status === 'pending') &&
             n.time - evalTime <= lookAhead &&
             evalTime - (n.time + (n.duration ?? 0)) <= GOOD_WINDOW
         );
+
+        // Highlight active lane columns subtly right behind the imminent falling notes
+        for (const n of upcomingCue) {
+          const targetRect = kb.byKey.get(n.key);
+          if (!targetRect) continue;
+          const rem = n.time - evalTime;
+          if (rem > approach && n.status !== 'holding') continue;
+          const isHolding = n.status === 'holding';
+          const isNext = n.id === nextPendingId;
+          if (!isHolding && !isNext) continue;
+          const uHead = isHolding ? 1 : Math.max(0, 1 - rem / lookAhead);
+          const pTop = projectHighway(targetRect.cx, Math.max(0, uHead - 0.18));
+          const pBot = projectHighway(targetRect.cx, 1);
+          ctx.beginPath();
+          ctx.moveTo(pTop.x - keyR * pTop.scale * 0.65, pTop.y);
+          ctx.lineTo(pTop.x + keyR * pTop.scale * 0.65, pTop.y);
+          ctx.lineTo(pBot.x + keyR * 0.72, pBot.y);
+          ctx.lineTo(pBot.x - keyR * 0.72, pBot.y);
+          ctx.closePath();
+          const colGlow = ctx.createLinearGradient(0, pTop.y, 0, pBot.y);
+          if (isHolding) {
+            colGlow.addColorStop(0, 'rgba(74, 222, 128, 0)');
+            colGlow.addColorStop(1, isDark ? 'rgba(74, 222, 128, 0.22)' : 'rgba(21, 128, 61, 0.16)');
+          } else {
+            colGlow.addColorStop(0, 'rgba(251, 191, 36, 0)');
+            colGlow.addColorStop(1, isDark ? 'rgba(74, 222, 128, 0.14)' : 'rgba(21, 128, 61, 0.1)');
+          }
+          ctx.fillStyle = colGlow;
+          ctx.fill();
+        }
+
+        // Draw falling HOLD sustain ribbons and note pucks (furthest first, nearest on top)
         for (let i = upcomingCue.length - 1; i >= 0; i--) {
           const n = upcomingCue[i];
+          const targetRect = kb.byKey.get(n.key);
+          const targetX = targetRect ? targetRect.cx : n.x * width;
           const isHold = Boolean(n.duration && n.duration > 0.1);
           const isHolding = n.status === 'holding';
           const rem = n.time - evalTime;
           const holdEnd = n.time + (n.duration ?? 0);
-          const rawHeadX = strikeX + (rem / lookAhead) * (cueW - 88);
-          const headX = isHolding ? strikeX : rawHeadX;
-          const tailX = strikeX + ((holdEnd - evalTime) / lookAhead) * (cueW - 88);
-          const cy = cueY + cueH / 2;
+
+          const rawUHead = 1 - rem / lookAhead;
+          const uHead = isHolding ? 1 : rawUHead;
+          const uTail = Math.max(0, 1 - (holdEnd - evalTime) / lookAhead);
+
+          const headPt = projectHighway(targetX, uHead);
+          const tailPt = projectHighway(targetX, uTail);
           const inPerf = isHolding || Math.abs(rem) <= PERFECT_WINDOW;
           const isNext = n.id === nextPendingId;
+          const fadeIn = isHolding ? 1 : Math.max(0, Math.min(1, uHead * 3.8));
 
-          // Draw elongated osu!-style slider body for HOLD notes
-          if (isHold && tailX > headX + 2) {
-            const pillR = 11;
+          ctx.save();
+          ctx.globalAlpha = fadeIn;
+
+          // Guitar Hero vertical sustain ribbon for HOLD notes
+          if (isHold && headPt.y > tailPt.y + 2) {
+            const halfWHead = Math.max(5, kb.keySize * 0.22 * headPt.scale);
+            const halfWTail = Math.max(3, kb.keySize * 0.17 * tailPt.scale);
+
             ctx.beginPath();
-            drawRoundedRect(ctx, headX, cy - pillR, tailX - headX + pillR, pillR * 2, pillR);
-            const barGrad = ctx.createLinearGradient(headX, cy, tailX, cy);
+            ctx.moveTo(tailPt.x - halfWTail, tailPt.y);
+            ctx.lineTo(tailPt.x + halfWTail, tailPt.y);
+            ctx.lineTo(headPt.x + halfWHead, headPt.y);
+            ctx.lineTo(headPt.x - halfWHead, headPt.y);
+            ctx.closePath();
+
+            const ribGrad = ctx.createLinearGradient(0, tailPt.y, 0, headPt.y);
             if (isHolding) {
-              barGrad.addColorStop(0, isDark ? 'rgba(74, 222, 128, 0.72)' : 'rgba(21, 128, 61, 0.62)');
-              barGrad.addColorStop(1, isDark ? 'rgba(251, 191, 36, 0.45)' : 'rgba(217, 119, 6, 0.4)');
+              ribGrad.addColorStop(0, isDark ? 'rgba(251, 191, 36, 0.5)' : 'rgba(217, 119, 6, 0.42)');
+              ribGrad.addColorStop(1, isDark ? 'rgba(74, 222, 128, 0.85)' : 'rgba(21, 128, 61, 0.78)');
             } else {
-              barGrad.addColorStop(0, isDark ? 'rgba(251, 191, 36, 0.36)' : 'rgba(217, 119, 6, 0.3)');
-              barGrad.addColorStop(1, isDark ? 'rgba(74, 222, 128, 0.22)' : 'rgba(21, 128, 61, 0.2)');
+              ribGrad.addColorStop(0, isDark ? 'rgba(251, 191, 36, 0.28)' : 'rgba(217, 119, 6, 0.22)');
+              ribGrad.addColorStop(1, isDark ? 'rgba(251, 191, 36, 0.65)' : 'rgba(217, 119, 6, 0.55)');
             }
-            ctx.fillStyle = barGrad;
+            ctx.fillStyle = ribGrad;
             ctx.fill();
-            ctx.lineWidth = 1.6;
+
+            ctx.lineWidth = Math.max(1.2, 1.8 * headPt.scale);
             ctx.strokeStyle = isHolding
               ? isDark
                 ? '#4ADE80'
                 : '#15803D'
               : isDark
-                ? 'rgba(251, 191, 36, 0.75)'
-                : 'rgba(217, 119, 6, 0.72)';
+                ? 'rgba(251, 191, 36, 0.88)'
+                : 'rgba(217, 119, 6, 0.84)';
             ctx.stroke();
 
-            // End-cap dot
+            // Glowing center spine inside the hold ribbon
             ctx.beginPath();
-            ctx.arc(tailX, cy, 4.5, 0, Math.PI * 2);
+            ctx.moveTo(tailPt.x, tailPt.y);
+            ctx.lineTo(headPt.x, headPt.y);
+            ctx.lineWidth = Math.max(1.5, 2.8 * headPt.scale);
+            ctx.strokeStyle = isHolding
+              ? 'rgba(220, 252, 231, 0.9)'
+              : 'rgba(254, 243, 199, 0.65)';
+            ctx.stroke();
+
+            // Tail cap dot
+            ctx.beginPath();
+            ctx.arc(tailPt.x, tailPt.y, Math.max(3, 5 * tailPt.scale), 0, Math.PI * 2);
             ctx.fillStyle = isDark ? '#FBBF24' : '#D97706';
             ctx.fill();
           }
 
-          ctx.beginPath();
-          ctx.arc(headX, cy, 14, 0, Math.PI * 2);
+          // Falling Guitar Hero note disc/pill
+          const puckW = Math.max(22, kb.keySize * 0.86 * headPt.scale);
+          const puckH = Math.max(16, kb.keySize * 0.54 * headPt.scale);
+          const puckX = headPt.x - puckW / 2;
+          const puckY = headPt.y - puckH / 2;
+
+          if (isHolding || inPerf || isNext) {
+            const halo = ctx.createRadialGradient(
+              headPt.x,
+              headPt.y,
+              puckH * 0.2,
+              headPt.x,
+              headPt.y,
+              puckW * 0.95
+            );
+            halo.addColorStop(
+              0,
+              isHolding
+                ? 'rgba(74, 222, 128, 0.48)'
+                : inPerf
+                  ? 'rgba(251, 191, 36, 0.42)'
+                  : 'rgba(74, 222, 128, 0.28)'
+            );
+            halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(headPt.x, headPt.y, puckW * 0.95, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          drawRoundedRect(ctx, puckX, puckY, puckW, puckH, puckH / 2);
           ctx.fillStyle = isHolding
             ? isDark
               ? '#4ADE80'
@@ -1342,44 +1581,121 @@ export function GameSessionView({
                 : '#D97706'
               : isNext
                 ? isDark
-                  ? '#4ADE80'
+                  ? '#22C55E'
                   : '#15803D'
                 : isHold
                   ? isDark
-                    ? 'rgba(38, 30, 14, 0.94)'
-                    : 'rgba(255, 251, 235, 0.96)'
+                    ? 'rgba(54, 40, 14, 0.96)'
+                    : 'rgba(255, 251, 235, 0.98)'
                   : isDark
-                    ? 'rgba(17, 21, 28, 0.9)'
-                    : 'rgba(255, 255, 255, 0.94)';
+                    ? 'rgba(20, 27, 38, 0.95)'
+                    : 'rgba(255, 255, 255, 0.96)';
           ctx.fill();
-          ctx.lineWidth = isHold ? 2.2 : 1.8;
+
+          ctx.lineWidth = Math.max(1.5, (isHold ? 2.4 : 2) * headPt.scale);
           ctx.strokeStyle = isHolding
             ? '#FFFFFF'
             : inPerf || isHold
               ? isDark
-                ? '#FBBF24'
-                : '#D97706'
+                ? '#FDE68A'
+                : '#B45309'
               : isNext
-                ? isDark
-                  ? '#4ADE80'
-                  : '#15803D'
+                ? '#ECFDF5'
                 : isDark
-                  ? 'rgba(74, 222, 128, 0.45)'
-                  : 'rgba(21, 128, 61, 0.45)';
+                  ? 'rgba(74, 222, 128, 0.62)'
+                  : 'rgba(21, 128, 61, 0.56)';
           ctx.stroke();
 
           ctx.fillStyle =
             isHolding || inPerf || isNext
-              ? '#0B0F17'
+              ? '#090C12'
               : isDark
-                ? '#F1F5F9'
+                ? '#F8FAFC'
                 : '#0F172A';
-          ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
+          ctx.font = `800 ${Math.max(9, Math.round(puckH * 0.66))}px "Plus Jakarta Sans", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(n.key, headX, cy + 0.5);
+          ctx.fillText(n.key, headPt.x, headPt.y + 0.5);
+
+          ctx.restore();
         }
-        ctx.restore();
+        ctx.restore(); // end trapezoid clip
+
+        // Left & right highway outer rails
+        const railGradL = ctx.createLinearGradient(0, highwayTopY, 0, strikeY);
+        railGradL.addColorStop(0, isDark ? 'rgba(74, 222, 128, 0.05)' : 'rgba(21, 128, 61, 0.05)');
+        railGradL.addColorStop(1, isDark ? 'rgba(74, 222, 128, 0.55)' : 'rgba(21, 128, 61, 0.45)');
+        ctx.strokeStyle = railGradL;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(highwayCx - topHalfW, highwayTopY);
+        ctx.lineTo(highwayCx - bottomHalfW, strikeY);
+        ctx.moveTo(highwayCx + topHalfW, highwayTopY);
+        ctx.lineTo(highwayCx + bottomHalfW, strikeY);
+        ctx.stroke();
+
+        // Crisp glowing strike bar right above the keyboard
+        const strikeGrad = ctx.createLinearGradient(
+          highwayCx - bottomHalfW,
+          strikeY,
+          highwayCx + bottomHalfW,
+          strikeY
+        );
+        strikeGrad.addColorStop(0, 'rgba(74, 222, 128, 0.12)');
+        strikeGrad.addColorStop(0.5, isDark ? 'rgba(74, 222, 128, 0.78)' : 'rgba(21, 128, 61, 0.68)');
+        strikeGrad.addColorStop(1, 'rgba(74, 222, 128, 0.12)');
+        ctx.beginPath();
+        ctx.moveTo(highwayCx - bottomHalfW, strikeY);
+        ctx.lineTo(highwayCx + bottomHalfW, strikeY);
+        ctx.strokeStyle = strikeGrad;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Drop guide beams connecting imminent notes straight down from strike bar -> actual key circle
+        for (const n of upcomingCue) {
+          if (n.status !== 'holding' && n.id !== nextPendingId && n.time - evalTime > approach * 0.65) {
+            continue;
+          }
+          const targetRect = kb.byKey.get(n.key);
+          if (!targetRect) continue;
+          const isHolding = n.status === 'holding';
+          const rem = n.time - evalTime;
+          const inPerf = isHolding || Math.abs(rem) <= PERFECT_WINDOW;
+          const beamAlpha = isHolding
+            ? 0.55
+            : Math.max(0.14, Math.min(0.5, 1 - rem / Math.max(0.2, approach)));
+
+          const beamGrad = ctx.createLinearGradient(
+            targetRect.cx,
+            strikeY,
+            targetRect.cx,
+            targetRect.cy - keyR
+          );
+          if (isHolding) {
+            beamGrad.addColorStop(0, `rgba(74, 222, 128, ${beamAlpha})`);
+            beamGrad.addColorStop(1, `rgba(74, 222, 128, ${beamAlpha * 0.25})`);
+          } else if (inPerf) {
+            beamGrad.addColorStop(0, `rgba(251, 191, 36, ${beamAlpha})`);
+            beamGrad.addColorStop(1, `rgba(251, 191, 36, ${beamAlpha * 0.28})`);
+          } else {
+            beamGrad.addColorStop(0, `rgba(74, 222, 128, ${beamAlpha * 0.7})`);
+            beamGrad.addColorStop(1, 'rgba(74, 222, 128, 0.05)');
+          }
+
+          ctx.beginPath();
+          ctx.moveTo(targetRect.cx, strikeY);
+          ctx.lineTo(targetRect.cx, targetRect.cy - keyR * 0.85);
+          ctx.strokeStyle = beamGrad;
+          ctx.lineWidth = isHolding || inPerf ? 3.2 : 2;
+          ctx.stroke();
+
+          // Small chevron notch on the strike bar aligned with target key X
+          ctx.beginPath();
+          ctx.arc(targetRect.cx, strikeY, isHolding || inPerf ? 5 : 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = isHolding ? '#4ADE80' : inPerf ? '#FBBF24' : 'rgba(74, 222, 128, 0.85)';
+          ctx.fill();
+        }
+
         ctx.restore();
 
         // Layer 1: Base circular keyboard keys (subtle & spaced out)
@@ -1904,7 +2220,8 @@ export function GameSessionView({
       <div className="relative flex-1 min-h-0">
         <canvas
           ref={canvasRef}
-          className="block w-full h-full"
+          className="block w-full h-full touch-none select-none cursor-pointer"
+          onContextMenu={(e) => e.preventDefault()}
           aria-label="Zone de jeu Dancing Dove"
         />
 

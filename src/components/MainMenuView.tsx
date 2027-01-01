@@ -306,7 +306,7 @@ export function MainMenuView({
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <kbd className="font-mono-tabular px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[10px]">
-                H
+                Maint. Entrée
               </kbd>
               <span>Hold</span>
             </span>
